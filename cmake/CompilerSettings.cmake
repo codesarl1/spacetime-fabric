@@ -91,5 +91,10 @@ function(stf_configure_target target)
     if(STF_WARNINGS_AS_ERRORS)
         target_compile_options(${target} PRIVATE "$<BUILD_INTERFACE:${_stf_werror}>")
     endif()
+    # Microsoft's C library calls standard functions such as std::getenv unsafe and offers
+    # replacements of its own, which other platforms do not have; the standard ones are used.
+    if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" OR MSVC)
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    endif()
     stf_apply_sanitizers(${target})
 endfunction()

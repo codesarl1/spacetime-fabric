@@ -81,10 +81,11 @@ jobs:
           path: .deps
           key: deps-headless-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
 
+      # The builds go on past a failure (ninja -k 0), so that one run shows every error.
       - name: Configure
         run: cmake --preset headless
       - name: Build
-        run: cmake --build --preset headless
+        run: cmake --build --preset headless -- -k 0
       - name: Test
         run: ctest --preset headless
 
@@ -92,7 +93,7 @@ jobs:
       - name: Configure (release)
         run: cmake --preset headless-release
       - name: Build (release)
-        run: cmake --build --preset headless-release
+        run: cmake --build --preset headless-release -- -k 0
       - name: Test (release, including long validation runs)
         run: ctest --preset headless-release
 
@@ -105,7 +106,7 @@ jobs:
       - name: Configure (minimal)
         run: cmake --preset minimal
       - name: Build (minimal)
-        run: cmake --build --preset minimal
+        run: cmake --build --preset minimal -- -k 0
       - name: Test (minimal)
         run: ctest --preset minimal
 
@@ -154,7 +155,7 @@ jobs:
       - name: Configure
         run: cmake --preset dev
       - name: Build
-        run: cmake --build --preset dev
+        run: cmake --build --preset dev -- -k 0
       - name: Test
         run: ctest --preset dev
 
