@@ -210,6 +210,9 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
         set(DAWN_BUILD_BENCHMARKS OFF)
         set(DAWN_BUILD_PROTOBUF OFF)
         set(DAWN_WERROR OFF)
+        # Abseil, inside Dawn, sets its own C runtime on Windows: the DLL unless told otherwise.
+        # Every library linked together has to use the same one.
+        set(ABSL_MSVC_STATIC_RUNTIME ${STF_STATIC_RUNTIME})
 
         set(DAWN_ENABLE_METAL ${_dawn_metal})
         set(DAWN_ENABLE_D3D12 ${_dawn_d3d12})
