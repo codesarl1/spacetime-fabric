@@ -71,7 +71,7 @@ TEST_CASE("the guide is gone through by command, and each scene is the guide's o
     const stf::view::GuideFacts facts = stf::view::guide_facts(driven.session);
     REQUIRE(facts.big >= 0);
     const Json told = driven.call("guide_steps");
-    CHECK(told.at("introduction") == stf::view::guide_introduction());
+    CHECK(told.at("introduction").get<std::string>() == stf::view::guide_introduction());
     CHECK(told.at("told_with") ==
           Json::array({driven.session.simulation().bodies()[static_cast<std::size_t>(facts.big)].key,
                        driven.session.simulation().bodies()[static_cast<std::size_t>(facts.small)].key}));
@@ -81,7 +81,7 @@ TEST_CASE("the guide is gone through by command, and each scene is the guide's o
         CAPTURE(i);
         const Json& step = told.at("steps")[i];
         CHECK(step.at("step") == i + 1);
-        CHECK(step.at("title") == steps[i].title);
+        CHECK(step.at("title").get<std::string>() == steps[i].title);
         CHECK(step.at("text") == stf::view::fill(steps[i].text, facts));
         CHECK(step.at("text").get<std::string>().find('{') == std::string::npos); // every number is filled in
     }
@@ -103,7 +103,7 @@ TEST_CASE("the guide is gone through by command, and each scene is the guide's o
         CHECK(guide.step() == step - 1);
         CHECK(went.at("step") == step);
         CHECK(went.at("of") == steps.size());
-        CHECK(went.at("title") == steps[step - 1].title);
+        CHECK(went.at("title").get<std::string>() == steps[step - 1].title);
         CHECK(went.at("text") == stf::view::fill(steps[step - 1].text, facts));
         const Json view = driven.call("view_get");
         CHECK(view == twin.call("view_get"));

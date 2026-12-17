@@ -53,10 +53,10 @@ TEST_CASE("the scenarios are listed, the built-in ones and one's own", "[control
     const std::span<const stf::ScenarioInfo> catalogue = stf::scenario_catalogue();
     REQUIRE(list.at("built_in").size() == catalogue.size());
     for (std::size_t i = 0; i < catalogue.size(); ++i) {
-        CHECK(list["built_in"][i].at("key") == catalogue[i].key);
-        CHECK(list["built_in"][i].at("name") == catalogue[i].name);
-        CHECK(list["built_in"][i].at("group") == catalogue[i].group);
-        CHECK(list["built_in"][i].at("description") == catalogue[i].description);
+        CHECK(list["built_in"][i].at("key").get<std::string>() == catalogue[i].key);
+        CHECK(list["built_in"][i].at("name").get<std::string>() == catalogue[i].name);
+        CHECK(list["built_in"][i].at("group").get<std::string>() == catalogue[i].group);
+        CHECK(list["built_in"][i].at("description").get<std::string>() == catalogue[i].description);
     }
     // Nowhere to keep any: none kept, and nothing can be.
     CHECK(list.at("kept").empty());

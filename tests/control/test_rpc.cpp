@@ -118,11 +118,11 @@ TEST_CASE("each command is a method of JSON-RPC under its own name", "[control][
     // ... and which of them change something: as the table has it.
     for (const stf::control::CommandInfo& command : stf::control::commands()) {
         for (const Json& listed : list) {
-            if (listed.at("name") == command.name) {
+            if (listed.at("name").get<std::string>() == command.name) {
                 CAPTURE(command.name);
                 CHECK(listed.at("changes") == command.changes);
-                CHECK(listed.at("title") == command.title);
-                CHECK(listed.at("description") == command.description);
+                CHECK(listed.at("title").get<std::string>() == command.title);
+                CHECK(listed.at("description").get<std::string>() == command.description);
                 CHECK(listed.at("arguments") == Json::parse(command.arguments));
             }
         }
@@ -228,7 +228,7 @@ TEST_CASE("MCP with a handshake: the server says what it is and lists the comman
         const Json answer = served.request("initialize", {{"protocolVersion", revisions[i]},
                                                           {"capabilities", Json::object()},
                                                           {"clientInfo", {{"name", "test"}, {"version", "1"}}}});
-        CHECK(answer.at("result").at("protocolVersion") == revisions[i]);
+        CHECK(answer.at("result").at("protocolVersion").get<std::string>() == revisions[i]);
     }
     for (const std::string_view other : {"2024-11-05", "2026-07-28", "1999-01-01"}) {
         const Json answer =
@@ -266,9 +266,9 @@ TEST_CASE("MCP with a handshake: the server says what it is and lists the comman
         REQUIRE(index < tools.size());
         const Json& tool = tools[index++];
         CAPTURE(command.name);
-        CHECK(tool.at("name") == command.name);
-        CHECK(tool.at("title") == command.title);
-        CHECK(tool.at("description") == command.description);
+        CHECK(tool.at("name").get<std::string>() == command.name);
+        CHECK(tool.at("title").get<std::string>() == command.title);
+        CHECK(tool.at("description").get<std::string>() == command.description);
         CHECK(tool.at("inputSchema") == Json::parse(command.arguments));
         CHECK(tool.at("annotations").at("readOnlyHint") == !command.changes);
         CHECK(tool.at("annotations").at("destructiveHint") == command.writes_files);
@@ -328,7 +328,7 @@ TEST_CASE("MCP without a handshake: every request says its revision and every re
     const std::span<const std::string_view> revisions = stf::control::mcp_revisions();
     REQUIRE(discovered.at("supportedVersions").size() == revisions.size());
     for (std::size_t i = 0; i < revisions.size(); ++i) {
-        CHECK(discovered["supportedVersions"][i] == revisions[i]);
+        CHECK(discovered["supportedVersions"][i].get<std::string>() == revisions[i]);
     }
     CHECK(discovered.at("capabilities") == Json({{"tools", Json::object()}}));
     CHECK_THAT(discovered.at("instructions").get<std::string>(), ContainsSubstring("scenario_load"));
@@ -363,7 +363,7 @@ TEST_CASE("MCP without a handshake: every request says its revision and every re
         CAPTURE(other);
         CHECK(answer.at("error").at("code") == -32022);
         CHECK(answer.at("error").at("message") == "Unsupported protocol version");
-        CHECK(answer.at("error").at("data").at("requested") == other);
+        CHECK(answer.at("error").at("data").at("requested").get<std::string>() == other);
         CHECK(answer.at("error").at("data").at("supported").size() == revisions.size());
         CHECK(answer.at("error").at("data").at("supported")[0] == "2026-07-28");
     }

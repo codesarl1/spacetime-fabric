@@ -177,8 +177,8 @@ TEST_CASE("bodies are put in and taken out by command", "[control][commands]") {
     REQUIRE(templates.size() == expected.size());
     REQUIRE(expected.size() >= 4);
     for (std::size_t i = 0; i < expected.size(); ++i) {
-        CHECK(templates[i].at("like") == expected[i].name);
-        CHECK(templates[i].at("note") == expected[i].note);
+        CHECK(templates[i].at("like").get<std::string>() == expected[i].name);
+        CHECK(templates[i].at("note").get<std::string>() == expected[i].note);
         CHECK(templates[i].at("gm") == expected[i].gm);
         CHECK(templates[i].at("radius") == expected[i].radius);
     }
