@@ -71,7 +71,7 @@ jobs:
         run: choco install llvm ninja --no-progress -y
 
       - name: Cache dependency sources
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .deps
           key: deps-headless-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
@@ -137,7 +137,7 @@ jobs:
         run: choco install llvm ninja --no-progress -y
 
       - name: Cache dependency sources
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .deps
           key: deps-app-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/RendererDependencies.cmake') }}
