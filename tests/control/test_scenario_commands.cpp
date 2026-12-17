@@ -84,8 +84,8 @@ TEST_CASE("the scenarios are listed, the built-in ones and one's own", "[control
     list = driven.call("scenarios_list");
     REQUIRE(list.at("kept").size() == 1);
     CHECK(list["kept"][0].at("name") == "My Moon, later");
-    CHECK(list["kept"][0].at("file") == file.string());
-    CHECK(list.at("kept_in") == scratch.path.string());
+    CHECK(list["kept"][0].at("file") == file.generic_string());
+    CHECK(list.at("kept_in") == scratch.path.generic_string());
     // A second of that name is refused unless it is to take the first one's place.
     const Failure taken = driven.fails("scenario_keep", {{"name", "My Moon, later"}});
     CHECK(taken.kind == Failure::Kind::refused);
@@ -106,10 +106,10 @@ TEST_CASE("the scenarios are listed, the built-in ones and one's own", "[control
     list = driven.call("scenarios_list");
     REQUIRE(list.at("kept").size() == 2);
     for (const Json& one : list["kept"]) {
-        if (one.at("file") == file.string()) {
+        if (one.at("file") == file.generic_string()) {
             CHECK_FALSE(one.contains("error"));
         } else {
-            CHECK(one.at("file") == broken.string());
+            CHECK(one.at("file") == broken.generic_string());
             REQUIRE(one.contains("error"));
             CHECK_FALSE(one.at("error").get<std::string>().empty());
         }
@@ -182,7 +182,7 @@ TEST_CASE("the system is written out by command and comes back from what was wri
 
     const Scratch scratch("save");
     const std::filesystem::path file = scratch.path / "deep" / "centauri.stf";
-    CHECK(driven.call("scenario_save", {{"file", file.string()}}) == Json({{"file", file.string()}}));
+    CHECK(driven.call("scenario_save", {{"file", file.string()}}) == Json({{"file", file.generic_string()}}));
     const auto read = stf::read_scenario_file(file);
     REQUIRE(read.has_value());
     CHECK(stf::format_scenario(*read) == as_saved(expected));

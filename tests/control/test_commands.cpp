@@ -204,7 +204,8 @@ TEST_CASE("what needs a display is offered only by a program that has one", "[co
               std::format("there is a file '{}' already; say \"replace\": true to write over it", there.string()));
     }
     CHECK(saved == "big.png");
-    CHECK(shown.call("picture_save", {{"file", there.string()}, {"replace", true}}).at("file") == there.string());
+    CHECK(shown.call("picture_save", {{"file", there.string()}, {"replace", true}}).at("file") ==
+          there.generic_string());
     CHECK(saved == there);
     // (The guide and the preferences are the host's in the same way: test_host.cpp.)
     for (const stf::control::CommandInfo& command : stf::control::commands()) {
