@@ -30,7 +30,7 @@ jobs:
     name: format
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install clang-format
         run: |
           wget -qO llvm.sh https://apt.llvm.org/llvm.sh
@@ -52,7 +52,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-24.04, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
@@ -115,7 +115,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-24.04, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
