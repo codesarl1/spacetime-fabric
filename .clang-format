@@ -1,0 +1,17 @@
+# How C and C++ in this repository are laid out. Checked in CI (clang-format 23); apply with
+#   cmake --build --preset dev --target format
+# See docs/STYLE.md for what a formatter cannot check.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+ColumnLimit: 120
+IndentWidth: 4
+AccessModifierOffset: -4
+NamespaceIndentation: None
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+BreakTemplateDeclarations: Yes
+PointerAlignment: Left
+SortIncludes: CaseSensitive
+IndentPPDirectives: AfterHash
+PPIndentWidth: 2

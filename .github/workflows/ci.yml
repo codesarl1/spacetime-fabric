@@ -1,0 +1,157 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Continuous integration: build and test on macOS, Linux and Windows with upstream LLVM.
+#
+# Only the macOS steps have been run (locally, by the same commands); the Linux and Windows
+# jobs have not been exercised, and may need their package names and toolchain files adjusted.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LLVM_VERSION: "23"
+
+jobs:
+  # The C and C++ sources laid out as .clang-format says (the same check as the build target
+  # format-check, without configuring the project and downloading its dependencies).
+  format:
+    name: format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format
+        run: |
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          sudo apt-get install -y "clang-format-$LLVM_VERSION"
+      - name: Check the layout
+        run: |
+          git ls-files 'src/*.cpp' 'src/*.cppm' 'src/*.hpp' 'include/*.h' \
+                       'tests/*.cpp' 'tests/*.hpp' 'tests/*.c' 'examples/*.cpp' 'examples/*.c' |
+            xargs "clang-format-$LLVM_VERSION" --dry-run --Werror
+
+  # Physics, simulation and their tests; no graphics dependencies. Fast, and the job that must
+  # be green on every platform.
+  headless:
+    name: headless / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: brew install llvm ninja
+
+      - name: Install toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          sudo apt-get install -y ninja-build \
+            "clang-tools-$LLVM_VERSION" "libc++-$LLVM_VERSION-dev" "libc++abi-$LLVM_VERSION-dev"
+
+      - name: Install toolchain (Windows)
+        if: runner.os == 'Windows'
+        run: choco install llvm ninja --no-progress -y
+
+      - name: Cache dependency sources
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-headless-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: Configure
+        run: cmake --preset headless
+      - name: Build
+        run: cmake --build --preset headless
+      - name: Test
+        run: ctest --preset headless
+
+      # Optimised build: also runs the tests tagged [long] (ten simulated years and more).
+      - name: Configure (release)
+        run: cmake --preset headless-release
+      - name: Build (release)
+        run: cmake --build --preset headless-release
+      - name: Test (release, including long validation runs)
+        run: ctest --preset headless-release
+
+      # The kernel sets timed side by side on this runner's processor (docs/BENCHMARKS.md has
+      # the numbers of the development machine only).
+      - name: Benchmark the kernel sets
+        run: build/headless-release/tests/bench/stf_bench
+
+      # The leanest configuration: no renderer and no SIMD library.
+      - name: Configure (minimal)
+        run: cmake --preset minimal
+      - name: Build (minimal)
+        run: cmake --build --preset minimal
+      - name: Test (minimal)
+        run: ctest --preset minimal
+
+  # The application with both of its renderers (Dawn and bgfx: the dev preset builds the two).
+  # GPU tests run where the runner offers an adapter.
+  application:
+    name: application / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    needs: headless
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: brew install llvm ninja
+
+      - name: Install toolchain and window-system headers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          sudo apt-get install -y ninja-build \
+            "clang-tools-$LLVM_VERSION" "libc++-$LLVM_VERSION-dev" "libc++abi-$LLVM_VERSION-dev" \
+            libx11-dev libx11-xcb-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev mesa-vulkan-drivers xvfb
+
+      - name: Install toolchain (Windows)
+        if: runner.os == 'Windows'
+        run: choco install llvm ninja --no-progress -y
+
+      - name: Cache dependency sources
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-app-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/RendererDependencies.cmake') }}
+
+      - name: Configure
+        run: cmake --preset dev
+      - name: Build
+        run: cmake --build --preset dev
+      - name: Test
+        run: ctest --preset dev
+
+      - name: Renderer tests (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: ctest --preset dev-gpu
+      - name: Renderer tests (Linux, software Vulkan under a virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ctest --preset dev-gpu

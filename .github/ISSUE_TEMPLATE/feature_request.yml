@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: Idea or feature request
+description: Something the program or the engine could show, compute or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: What it is for
+      description: What you want to see, understand or do, and why the program does not let you now.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: What it could look like
+      description: How it might work; for physics, the equations or the source you have in mind.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways
+      description: Other ways to get there that you thought about.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping
+      options:
+        - label: I would like to work on this myself.

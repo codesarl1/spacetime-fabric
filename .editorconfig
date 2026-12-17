@@ -1,0 +1,23 @@
+# Editor settings for this repository (https://editorconfig.org). The layout of C and C++ is
+# .clang-format's; this file covers what every editor should do with every file.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[*.md]
+# Two spaces at the end of a line are a line break in Markdown.
+trim_trailing_whitespace = false
+
+[data/horizons/*.txt]
+# JPL's files, kept exactly as they were downloaded.
+trim_trailing_whitespace = false
+insert_final_newline = unset

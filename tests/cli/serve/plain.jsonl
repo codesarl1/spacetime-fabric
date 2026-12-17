@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"method":"simulation_step","params":{"steps":3}}
+{"jsonrpc":"2.0","id":2,"method":"body_remove","params":{"body":"moon"}}
+{"jsonrpc":"2.0","method":"simulation_step"}
+
+not json
+{"jsonrpc":"2.0","id":"last","method":"state"}

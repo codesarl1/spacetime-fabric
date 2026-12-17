@@ -1,0 +1,25 @@
+# Two stars like the Sun, one astronomical unit apart, on a circle around each other:
+# once round in eight and a half months. A scenario file for the tests of the application.
+scenario = two-stars
+name = Two stars
+description = Two stars like the Sun, one astronomical unit apart.
+
+[body]
+key = a
+name = A
+kind = star
+gm = 1.3271244e20
+radius = 6.957e8
+color = 1 0.93 0.75
+position = -7.479893535e10 0 0
+velocity = 0 -21061 0
+
+[body]
+key = b
+name = B
+kind = star
+gm = 1.3271244e20
+radius = 6.957e8
+color = 1 0.82 0.6
+position = 7.479893535e10 0 0
+velocity = 0 21061 0

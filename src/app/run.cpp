@@ -1,0 +1,476 @@
+// Copyright (c) 2026 Jaydeep Saravaiya
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// The window and the frame loop: the renderer, the interface, the simulation, and another
+// program driving it all (--serve).
+
+module;
+
+#include <GLFW/glfw3.h>
+#include <imgui.h>
+#include <imgui_impl_glfw.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <print>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+module stf.app;
+
+import stf.core;
+import stf.gfx;
+import stf.kernels;
+import stf.renderers;
+import stf.scenario;
+import stf.sim;
+import stf.spacetime;
+import stf.ui;
+import stf.view;
+#if defined(STF_HAS_AUTOMATION)
+import stf.control;
+#endif
+
+namespace stf::app {
+
+int run(const Options& options, stf::view::Session& session, RunPreferences preferences) {
+    // What there is to say to a person goes to the standard output, unless that carries the
+    // answers to another program (--serve): then nothing else may be on it.
+    std::FILE* const said = options.serve ? stderr : stdout;
+    glfwSetErrorCallback(
+        [](int code, const char* description) { std::println(stderr, "GLFW error {}: {}", code, description); });
+    if (glfwInit() != GLFW_TRUE) {
+        std::println(stderr, "error: could not initialise the window system");
+        return 1;
+    }
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API); // the renderer owns the surface, not GLFW
+    const std::string title = std::format("Spacetime Fabric {}", stf::version());
+    GLFWwindow* window = glfwCreateWindow(1440, 900, title.c_str(), nullptr, nullptr);
+    if (window == nullptr) {
+        std::println(stderr, "error: could not create a window");
+        glfwTerminate();
+        return 1;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // The arrangement of the panels is the user's and is kept between runs; an automated run
+    // neither reads nor leaves one.
+    const std::string layout = (options.frames || options.run_for) ? std::string() : layout_file();
+    io.IniFilename = layout.empty() ? nullptr : layout.c_str();
+    stf::ui::apply_style(ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor()),
+                         preferences.in_use.typeface);
+    ImGui_ImplGlfw_InitForOther(window, true);
+
+    int exit_code = 0;
+    int frames_drawn = 0;
+    int gpu_errors = 0;
+    const auto started = std::chrono::steady_clock::now();
+    {
+        // What the renderer is asked for apart from the preferences: a CPU adapter.
+        stf::gfx::RendererOptions others;
+        others.software = options.renderer.software;
+        const std::span<const std::string_view> renderer_names = stf::gfx::renderer_names();
+        stf::view::Preferences& in_use = preferences.in_use;
+        auto created = stf::gfx::create_renderer(in_use.renderer, window, stf::view::renderer_options(in_use, others));
+        if (!created && preferences.from_file) {
+            // What the user's file asks for cannot be had here (another machine's file, a
+            // driver that is gone): that is no reason not to start. The command line's wishes
+            // stay; the file's go.
+            std::println(
+                stderr, "note: preferences in '{}': cannot draw with {} on {} ({}); left as the program chooses",
+                preferences.file.string(), in_use.renderer, stf::gfx::to_string(in_use.gpu_api), created.error());
+            in_use.renderer = options.renderer_name.empty() ? preferences.defaults.renderer : options.renderer_name;
+            in_use.gpu_api = options.renderer.api;
+            created = stf::gfx::create_renderer(in_use.renderer, window, stf::view::renderer_options(in_use, others));
+        }
+        if (!created) {
+            std::println(stderr, "error: {} (see --list-gpu)", created.error());
+            exit_code = 1;
+        } else {
+            std::unique_ptr<stf::gfx::Renderer> renderer = std::move(*created);
+            // What draws, said at the start and whenever it changes.
+            const auto announce = [&] {
+                const std::string_view arithmetic = in_use.shader_math == stf::gfx::ShaderMath::fast
+                                                        ? ", fast shader arithmetic"
+                                                    : in_use.shader_math == stf::gfx::ShaderMath::exact_geometry
+                                                        ? ", shader arithmetic exact for geometry only"
+                                                        : "";
+                std::println(said, "GPU: {}  ({}{})", renderer->adapter().description(), renderer->name(), arithmetic);
+            };
+            announce();
+
+            // What else this rendering library could draw with here, for the interface to offer.
+            std::vector<stf::gfx::AdapterInfo> adapters = stf::gfx::list_adapters(in_use.renderer, others);
+            const std::string preferences_file = preferences.file.string();
+
+            stf::ui::Workspace workspace;
+            // An automated run neither lists nor leaves scenarios of the user's, unless told where.
+            if (!options.scenarios_dir.empty() || !(options.frames || options.run_for)) {
+                workspace.set_scenario_directory(scenario_directory(options));
+            }
+            if (options.guide) {
+                workspace.start_guide(session, static_cast<std::size_t>(*options.guide - 1));
+            }
+            if (!options.cut.empty()) {
+                workspace.show_panel("Cross-section");
+            }
+            for (const std::string& panel : options.panels) {
+                workspace.show_panel(panel);
+            }
+            auto previous_frame = std::chrono::steady_clock::now();
+            [[maybe_unused]] double last_frame_seconds = 0.0; // the real time the frame before took
+
+            // The interface for one frame: described, drawn and shown. Between begin_frame()
+            // and whatever comes after a frame.
+            const auto draw_interface = [&](double elapsed, double physics_seconds) {
+                renderer->begin_ui();
+                ImGui_ImplGlfw_NewFrame();
+                ImGui::NewFrame();
+                workspace.draw(session, *renderer,
+                               {.frame_seconds = elapsed,
+                                .physics_seconds = physics_seconds,
+                                .adapters = adapters,
+                                .renderers = renderer_names,
+                                .preferences = in_use,
+                                .default_preferences = preferences.defaults,
+                                .preferences_file = preferences_file});
+                ImGui::Render();
+                renderer->end_frame();
+                ++frames_drawn;
+            };
+
+#if defined(STF_HAS_AUTOMATION)
+            // Driven by another program (--serve). Its commands act on the session on this
+            // thread, between two frames; what only a program with a window can do for them
+            // is done here.
+            std::optional<stf::view::Preferences> asked_preferences; // by a command: for this run
+            stf::control::Host host;
+            host.session = &session;
+            if (!options.scenarios_dir.empty() || !(options.frames || options.run_for)) {
+                host.scenario_directory = scenario_directory(options);
+            }
+            host.guide = &workspace.guide();
+            host.show_panel = [&](std::string_view name) {
+                if (!workspace.show_panel(name)) {
+                    return false;
+                }
+                if (stf::ui::Workspace::same_panel_name(name, "Cross-section")) {
+                    // The cut through the sheet is made for this panel: at once, for a
+                    // program that asks for the picture next.
+                    session.settings().section.shown = true;
+                }
+                return true;
+            };
+            host.hide_panel = [&](std::string_view name) { return workspace.hide_panel(name); };
+            host.panel_names = [] { return stf::ui::Workspace::panel_names(); };
+            host.panel_open = [&](std::string_view name) { return workspace.panel_open(name).value_or(false); };
+            host.quit = [&] { glfwSetWindowShouldClose(window, GLFW_TRUE); };
+            host.save_picture = [&](const std::filesystem::path& file, std::uint32_t wide, std::uint32_t high) {
+                // The scene alone, at the size asked for. The next frame draws it at the
+                // panel's size again.
+                renderer->render_scene(session.compose(wide, high));
+                return renderer->read_scene().and_then(
+                    [&](const stf::gfx::Image& image) { return write_png(image, file.string()); });
+            };
+            host.save_window =
+                [&](const std::filesystem::path& file) -> std::expected<stf::control::PictureSize, std::string> {
+                // A few frames first: what a command has just asked of the interface (a panel
+                // to the front) takes the interface a frame or two to have done.
+                for (int frame = 0; frame < 3; ++frame) {
+                    int wide = 0;
+                    int high = 0;
+                    glfwGetFramebufferSize(window, &wide, &high);
+                    if (!renderer->begin_frame(static_cast<std::uint32_t>(std::max(wide, 0)),
+                                               static_cast<std::uint32_t>(std::max(high, 0)))) {
+                        return std::unexpected(
+                            std::string("the window cannot be drawn to right now (is it minimised?)"));
+                    }
+                    draw_interface(last_frame_seconds, 0.0);
+                }
+                return renderer->read_window().and_then([&](const stf::gfx::Image& image) {
+                    return write_png(image, file.string()).transform([&] {
+                        return stf::control::PictureSize{.width = image.width, .height = image.height};
+                    });
+                });
+            };
+            host.preferences = [&] { return in_use; };
+            host.preference_choices = [&] {
+                stf::control::PreferenceChoices choices;
+                for (const std::string_view name : renderer_names) {
+                    choices.renderers.emplace_back(name);
+                }
+                choices.gpu_apis.emplace_back(stf::gfx::to_string(stf::gfx::GpuApi::automatic));
+                for (const stf::gfx::AdapterInfo& adapter : adapters) {
+                    const std::string name(stf::gfx::to_string(adapter.api));
+                    if (std::ranges::find(choices.gpu_apis, name) == choices.gpu_apis.end()) {
+                        choices.gpu_apis.emplace_back(name);
+                    }
+                }
+                for (const stf::kernels::KernelSet& set : stf::kernels::available()) {
+                    choices.kernels.emplace_back(set.name);
+                }
+                for (const std::string_view name : stf::ui::font_names()) {
+                    choices.typefaces.emplace_back(name);
+                }
+                return choices;
+            };
+            host.set_preferences = [&](const stf::view::Preferences& wanted) { asked_preferences = wanted; };
+            stf::control::Server server(host);
+            // Lines are read on a thread of their own, which neither touches the session nor
+            // waits on the screen: it hands each message over and waits for this thread's answer.
+            std::shared_ptr<stf::control::Exchange> exchange;
+            std::optional<stf::control::LineListener> listener;
+            if (options.serve) {
+                exchange = std::make_shared<stf::control::Exchange>();
+                listener.emplace(exchange, std::cin, [](const std::string& answer) {
+                    std::cout << answer << '\n' << std::flush;
+                });
+                std::println(stderr,
+                             "Driven through the standard input and output (JSON-RPC 2.0; MCP {} and earlier); ends "
+                             "when the input does",
+                             stf::control::mcp_revisions().front());
+            }
+#endif
+
+            while (glfwWindowShouldClose(window) == GLFW_FALSE && !workspace.wants_to_quit()) {
+                glfwPollEvents();
+
+#if defined(STF_HAS_AUTOMATION)
+                if (exchange) {
+                    // What the other program has asked for since the last frame is done now,
+                    // whether or not there is a window to draw to.
+                    if (const auto [wide, high] = workspace.viewport_size(); wide > 0 && high > 0) {
+                        host.width = wide; // a picture is described and saved as it is shown, unless told how large
+                        host.height = high;
+                    }
+                    const bool was_running = workspace.guide().running();
+                    const std::size_t was_at = workspace.guide().step();
+                    const bool was_cut = session.settings().section.shown;
+                    exchange->answer_pending(server);
+                    if (session.settings().section.shown != was_cut) {
+                        // The cut through the sheet is made for the Cross-section panel:
+                        // asked for by command, the panel comes with it, and goes with it.
+                        if (was_cut) {
+                            workspace.hide_panel("Cross-section");
+                        } else {
+                            workspace.show_panel("Cross-section");
+                        }
+                    }
+                    if (workspace.guide().running() && (!was_running || workspace.guide().step() != was_at)) {
+                        workspace.show_guide(); // as when a person starts it, or goes on in it
+                    }
+                    if (listener->ended()) {
+                        glfwSetWindowShouldClose(window, GLFW_TRUE); // nobody is left to drive it
+                    }
+                }
+#endif
+
+                int width = 0;
+                int height = 0;
+                glfwGetFramebufferSize(window, &width, &height);
+                const int errors_before = renderer->error_count();
+                if (!renderer->begin_frame(static_cast<std::uint32_t>(std::max(width, 0)),
+                                           static_cast<std::uint32_t>(std::max(height, 0)))) {
+                    if (renderer->error_count() > errors_before) {
+                        break; // the surface is gone for good (an error from an earlier frame is not this)
+                    }
+                    // A run that is to last so long ends on time even while its window is
+                    // minimised, though it has no picture to save then.
+                    if (options.run_for &&
+                        std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() >=
+                            *options.run_for) {
+                        if (!options.screenshot.empty()) {
+                            std::println(stderr, "error: the window was minimised: no picture to save");
+                            exit_code = 1;
+                        }
+                        break;
+                    }
+                    ImGui_ImplGlfw_Sleep(10); // minimised, or being resized: try again shortly
+                    continue;
+                }
+
+                // Real time since the previous frame. An automated run pretends every frame
+                // took 1/60 s, so that its result does not depend on the machine's speed. A
+                // long stall (the window being dragged, a debugger) is not made up for.
+                const auto now = std::chrono::steady_clock::now();
+                const double elapsed = std::chrono::duration<double>(now - previous_frame).count();
+                previous_frame = now;
+                last_frame_seconds = elapsed;
+                const double frame_seconds = options.frames ? 1.0 / 60.0 : std::min(elapsed, 0.25);
+                session.update(frame_seconds);
+                const double physics_seconds =
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - now).count();
+
+                draw_interface(elapsed, physics_seconds);
+
+                // A renderer that is to keep step with the display returns from end_frame when
+                // the display has taken the frame, but not always: bgfx shows nothing in a
+                // window that cannot be seen (the screen locked, say) and returns at once, and
+                // the loop would then run thousands of times a second for nobody. A frame that
+                // comes back sooner than any display would take it is waited out. Automated
+                // runs count their frames and are not held up.
+                if (in_use.vsync && !options.frames) {
+                    constexpr auto shortest_frame = std::chrono::milliseconds(4);
+                    const auto took = std::chrono::steady_clock::now() - now;
+                    if (took < shortest_frame) {
+                        const auto rest = std::chrono::duration_cast<std::chrono::milliseconds>(shortest_frame - took);
+                        ImGui_ImplGlfw_Sleep(static_cast<int>(rest.count()) + 1);
+                    }
+                }
+
+                // Other preferences were asked for (in the Preferences panel), or a test asks for
+                // the renderer to be replaced.
+                std::optional<stf::view::Preferences> wanted = workspace.take_preferences();
+                const bool chosen = wanted.has_value(); // by the user: to be remembered
+#if defined(STF_HAS_AUTOMATION)
+                // Asked for by a command: for this run, and not against what a person has
+                // chosen in the same frame.
+                if (std::optional<stf::view::Preferences> asked = std::exchange(asked_preferences, std::nullopt);
+                    asked && !wanted) {
+                    wanted = std::move(asked);
+                }
+#endif
+                if (options.renew_renderer && frames_drawn == *options.renew_renderer) {
+                    wanted = wanted.value_or(in_use);
+                    wanted->gpu_api = renderer->adapter().api;
+                }
+                if (options.switch_renderer && frames_drawn == *options.switch_renderer) {
+                    const auto current = std::ranges::find(renderer_names, std::string_view(in_use.renderer));
+                    const auto next = static_cast<std::size_t>(current - renderer_names.begin() + 1);
+                    wanted = wanted.value_or(in_use);
+                    wanted->renderer = std::string(renderer_names[next % renderer_names.size()]);
+                }
+                if (wanted) {
+                    // The inner loops and the typeface change from one frame to the next.
+                    if (wanted->kernels != in_use.kernels && stf::kernels::set_active(wanted->kernels)) {
+                        in_use.kernels = wanted->kernels;
+                    }
+                    if (wanted->typeface != in_use.typeface && stf::ui::set_font(wanted->typeface)) {
+                        in_use.typeface = wanted->typeface;
+                    }
+                    // Another rendering library, GPU API, arithmetic of the shaders or pacing:
+                    // the renderer is replaced between two frames. Nothing of the scene lives
+                    // on the GPU, so the new one simply draws the next. A test's request for
+                    // the API in use replaces it by one like it.
+                    const bool another_library = wanted->renderer != in_use.renderer;
+                    const bool replace = another_library || wanted->gpu_api != in_use.gpu_api ||
+                                         wanted->shader_math != in_use.shader_math || wanted->vsync != in_use.vsync ||
+                                         (options.renew_renderer && frames_drawn == *options.renew_renderer);
+                    if (replace) {
+                        gpu_errors += renderer->error_count();
+                        renderer.reset(); // lets go of the window before the next one takes it
+
+                        // What is asked for; for another library, failing that, whatever API
+                        // it has; and failing that, what worked before.
+                        std::vector<stf::view::Preferences> choices;
+                        stf::view::Preferences asked = in_use;
+                        asked.renderer = wanted->renderer;
+                        asked.gpu_api = wanted->gpu_api;
+                        asked.shader_math = wanted->shader_math;
+                        asked.vsync = wanted->vsync;
+                        choices.push_back(asked);
+                        if (another_library) {
+                            asked.gpu_api = stf::gfx::GpuApi::automatic;
+                            choices.push_back(asked);
+                        }
+                        choices.push_back(in_use);
+
+                        for (const stf::view::Preferences& choice : choices) {
+                            auto replaced = stf::gfx::create_renderer(choice.renderer, window,
+                                                                      stf::view::renderer_options(choice, others));
+                            if (replaced) {
+                                renderer = std::move(*replaced);
+                                if (choice.renderer != in_use.renderer) {
+                                    adapters = stf::gfx::list_adapters(choice.renderer, others);
+                                }
+                                in_use = choice;
+                                break;
+                            }
+                            std::println(stderr, "error: cannot draw with {} on {}: {}", choice.renderer,
+                                         stf::gfx::to_string(choice.gpu_api), replaced.error());
+                        }
+                        if (!renderer) {
+                            exit_code = 1;
+                            break;
+                        }
+                        announce();
+                    }
+                    // What the user chose is remembered, as far as it could be had.
+                    if (chosen && !preferences.file.empty()) {
+                        const auto kept = stf::view::write_preferences(in_use, preferences.defaults, preferences.file);
+                        if (!kept) {
+                            std::println(stderr, "error: {}", kept.error());
+                        }
+                    }
+                    if (replace) {
+                        continue; // the new renderer has not drawn a frame to save yet
+                    }
+                }
+
+                const double running = std::chrono::duration<double>(now - started).count();
+                if ((options.frames && frames_drawn >= *options.frames) ||
+                    (options.run_for && running >= *options.run_for)) {
+                    if (!options.screenshot.empty()) {
+                        const auto saved = renderer->read_window().and_then([&](const stf::gfx::Image& image) {
+                            return write_png(image, options.screenshot).transform([&] { return image; });
+                        });
+                        if (saved) {
+                            std::println(said, "Wrote {} ({} x {})", options.screenshot, saved->width, saved->height);
+                        } else {
+                            std::println(stderr, "error: {}", saved.error());
+                            exit_code = 1;
+                        }
+                    }
+                    break;
+                }
+            }
+#if defined(STF_HAS_AUTOMATION)
+            if (exchange) {
+                // Whoever still waits for an answer gets none, and the last answer given is
+                // let out before the program goes.
+                exchange->close();
+                listener->settle(std::chrono::seconds(1));
+            }
+#endif
+            if (renderer) {
+                gpu_errors += renderer->error_count();
+            }
+        } // the renderer and the workspace go before the interface they draw with
+    }
+
+    if (const auto& impact = session.simulation().impact()) {
+        std::println(said, "{} The simulation stopped there.",
+                     stf::view::describe(*impact, session.simulation().scenario()));
+    }
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
+    std::println(said, "Drew {} frames in {:.2f} s ({:.2f} ms/frame), simulated {}, {} GPU error(s)", frames_drawn,
+                 elapsed.count(), frames_drawn > 0 ? 1000.0 * elapsed.count() / frames_drawn : 0.0,
+                 stf::format_duration(session.display_time()), gpu_errors);
+
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    glfwDestroyWindow(window);
+    glfwTerminate();
+    return (exit_code != 0 || gpu_errors > 0) ? 1 : 0;
+}
+
+} // namespace stf::app

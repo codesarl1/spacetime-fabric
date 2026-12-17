@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Spacetime Fabric's engine, for a program outside its own build:
+#
+#   find_package(SpacetimeFabric 0.1 REQUIRED)
+#
+#   stf::c          the C interface (stf/stf.h), static: any C or C++ compiler; the program
+#                   is linked as C++, since the engine behind it is
+#   stf::c_shared   the same as a shared library, if it was installed: nothing but C needed
+#   stf::engine     the engine as C++ modules (import stf.engine;). The module interfaces are
+#                   compiled again by the program's own compiler, which therefore has to be
+#                   the one the libraries were built with (@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@), with a generator
+#                   that can build modules (Ninja), in C++@STF_CXX_STANDARD@ and with
+#                   CXX_SCAN_FOR_MODULES on for the targets that import them.
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/SpacetimeFabricTargets.cmake")
+
+set(SpacetimeFabric_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
+set(SpacetimeFabric_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
+set(SpacetimeFabric_KERNELS "@STF_KERNEL_SETS@")
+
+# A compiler other than the builder's can use the C interface, and nothing else: say so once,
+# where it would otherwise fail in the middle of a build with a message about a module.
+if(CMAKE_CXX_COMPILER_ID AND NOT CMAKE_CXX_COMPILER_ID STREQUAL SpacetimeFabric_CXX_COMPILER_ID)
+    message(STATUS
+        "SpacetimeFabric was built with ${SpacetimeFabric_CXX_COMPILER_ID} "
+        "${SpacetimeFabric_CXX_COMPILER_VERSION}; with ${CMAKE_CXX_COMPILER_ID} only its C interface "
+        "(stf::c, stf::c_shared) can be used, not its modules (stf::engine).")
+endif()
+
+check_required_components(SpacetimeFabric)

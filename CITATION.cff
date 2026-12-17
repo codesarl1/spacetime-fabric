@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Spacetime Fabric"
+abstract: >-
+  A relativistic N-body simulation (first post-Newtonian, Einstein-Infeld-Hoffmann equations,
+  validated against JPL's DE441 ephemeris) with real-time 3D visualisation of the spacetime
+  the bodies move in.
+authors:
+  - given-names: Jaydeep
+    family-names: Saravaiya
+version: 0.1.0
+license: MPL-2.0
+repository-code: "https://github.com/codesarl1/spacetime-fabric"
+keywords:
+  - general relativity
+  - post-Newtonian
+  - N-body simulation
+  - visualisation
+  - C++

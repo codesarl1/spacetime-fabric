@@ -1,0 +1,18 @@
+# Two balls of rock a thousand kilometres apart, at rest: they fall together.
+name = Two rocks
+
+[body]
+key = a
+name = A
+gm = 1e13
+radius = 100e3
+position = -500e3 0 0
+velocity = 0 0 0
+
+[body]
+key = b
+name = B
+gm = 1e13
+radius = 100e3
+position = 500e3 0 0
+velocity = 0 0 0

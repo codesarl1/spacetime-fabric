@@ -1,0 +1,62 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: Bug report
+description: Something does not build, crashes, or computes or draws the wrong thing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. Security problems go privately through the Security tab (see SECURITY.md), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Paste error messages as text.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to make it happen
+      description: The smallest set of steps, command line or scenario file that shows it.
+      placeholder: |
+        cmake --preset release && cmake --build --preset release
+        build/release/src/app/spacetime_fabric --scenario earth-moon ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of the project
+      options:
+        - Building (CMake, a dependency, the toolchain)
+        - Physics (the engine's numbers)
+        - Drawing (a renderer, the picture)
+        - The interface (panels, the guide, What if)
+        - The C interface or the stf command
+        - Driving it from a program (JSON-RPC, MCP)
+        - Documentation
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        Operating system and version, CPU, GPU, compiler version, CMake version, the preset or switches used.
+        For the application, `spacetime_fabric --version` and `spacetime_fabric --list-gpu` say most of it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, logs, what you already tried.

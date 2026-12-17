@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Keeps the actions used by the CI workflow up to date. The C++ dependencies are pinned to
+# commits in cmake/Dependencies.cmake and cmake/RendererDependencies.cmake, which Dependabot
+# cannot read; they are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

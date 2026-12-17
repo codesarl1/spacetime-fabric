@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"method":"preferences_get"}
+{"jsonrpc":"2.0","id":2,"method":"preferences_set","params":{"shader_arithmetic":"fast","kernels":"scalar","typeface":"classic"}}
+{"jsonrpc":"2.0","id":3,"method":"preferences_get"}
+{"jsonrpc":"2.0","id":4,"method":"picture_describe"}
+{"jsonrpc":"2.0","id":5,"method":"preferences_set","params":{"renderer":"glide"}}
+{"jsonrpc":"2.0","id":6,"method":"preferences_get"}

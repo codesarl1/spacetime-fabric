@@ -1,0 +1,3 @@
+{"jsonrpc":"2.0","id":1,"method":"scenario_keep","params":{"name":"Kept by a test","replace":true}}
+{"jsonrpc":"2.0","id":2,"method":"scenarios_list"}
+{"jsonrpc":"2.0","id":3,"method":"scenario_load","params":{"key":"kept-by-a-test"}}

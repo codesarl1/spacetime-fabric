@@ -1,0 +1,19 @@
+# Line endings: text files are stored with LF and checked out with LF on every platform, so
+# that the tests that read files (scenario files, Horizons data) see the same bytes everywhere.
+* text=auto eol=lf
+
+# JPL Horizons responses, kept exactly as downloaded.
+data/horizons/*.txt -text
+
+# Scripts for Windows keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files.
+*.png binary
+*.ttf binary
+*.otf binary
+
+# Third-party code is left out of GitHub's language statistics.
+third_party/** linguist-vendored

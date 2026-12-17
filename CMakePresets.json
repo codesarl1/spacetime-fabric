@@ -1,0 +1,107 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 30, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/llvm.cmake",
+            "cacheVariables": {
+                "STF_RENDERERS": "dawn;bgfx",
+                "STF_ENABLE_HIGHWAY": "ON",
+                "STF_ENABLE_XSIMD": "ON"
+            }
+        },
+        {
+            "name": "dev",
+            "displayName": "Development",
+            "description": "Debug build with sanitizers and light optimisation, both rendering libraries, every kernel set and all tests",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "STF_SANITIZE": "ON",
+                "STF_OPTIMIZE_DEBUG": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Release",
+            "description": "Optimised build with both rendering libraries and every kernel set",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "headless",
+            "displayName": "Headless (no renderer)",
+            "description": "Physics, simulation and their tests only, with every kernel set; no graphics dependencies are downloaded",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "STF_SANITIZE": "ON",
+                "STF_OPTIMIZE_DEBUG": "ON",
+                "STF_RENDERERS": "none"
+            }
+        },
+        {
+            "name": "headless-release",
+            "displayName": "Headless release",
+            "description": "Optimised physics-only build with every kernel set, used for long validation runs and benchmarks",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "STF_RENDERERS": "none"
+            }
+        },
+        {
+            "name": "minimal",
+            "displayName": "Minimal (nothing optional)",
+            "description": "Optimised physics-only build with the switches at their leanest: no renderer, no SIMD library and no automation",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "STF_RENDERERS": "none",
+                "STF_ENABLE_HIGHWAY": "OFF",
+                "STF_ENABLE_XSIMD": "OFF",
+                "STF_AUTOMATION": "OFF"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "dev", "configurePreset": "dev" },
+        { "name": "release", "configurePreset": "release" },
+        { "name": "headless", "configurePreset": "headless" },
+        { "name": "headless-release", "configurePreset": "headless-release" },
+        { "name": "minimal", "configurePreset": "minimal" }
+    ],
+    "testPresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error" },
+            "filter": { "exclude": { "label": "^gpu$" } }
+        },
+        {
+            "name": "debug-base",
+            "hidden": true,
+            "inherits": "base",
+            "filter": { "exclude": { "label": "^(gpu|long)$" } }
+        },
+        { "name": "dev", "inherits": "debug-base", "configurePreset": "dev" },
+        { "name": "release", "inherits": "base", "configurePreset": "release" },
+        { "name": "headless", "inherits": "debug-base", "configurePreset": "headless" },
+        { "name": "headless-release", "inherits": "base", "configurePreset": "headless-release" },
+        { "name": "minimal", "inherits": "base", "configurePreset": "minimal" },
+        {
+            "name": "dev-gpu",
+            "displayName": "Renderer tests (need a GPU or CPU adapter)",
+            "configurePreset": "dev",
+            "output": { "outputOnFailure": true },
+            "filter": { "include": { "label": "^gpu$" } }
+        }
+    ]
+}

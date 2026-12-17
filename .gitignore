@@ -1,0 +1,14 @@
+# Build trees and the shared dependency download cache
+/build/
+/.deps/
+
+# Local, per-user configuration
+CMakeUserPresets.json
+/compile_commands.json
+imgui.ini
+
+# Editors and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

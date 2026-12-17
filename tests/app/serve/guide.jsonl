@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"method":"guide_go","params":{"step":2}}
+{"jsonrpc":"2.0","id":2,"method":"picture_describe"}
+{"jsonrpc":"2.0","id":3,"method":"guide_go","params":{"step":5}}
+{"jsonrpc":"2.0","id":4,"method":"guide_steps"}
+{"jsonrpc":"2.0","id":5,"method":"guide_leave"}
+{"jsonrpc":"2.0","id":6,"method":"view_get"}

@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Jaydeep Saravaiya
+# SPDX-License-Identifier: MPL-2.0
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/codesarl1/spacetime-fabric/security/advisories/new
+    about: Privately, through GitHub's private vulnerability reporting (see SECURITY.md).

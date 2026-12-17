@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","id":1,"method":"state"}
+{"jsonrpc":"2.0","id":2,"method":"simulation_step","params":{"steps":3}}
+{"jsonrpc":"2.0","id":3,"method":"panel_show","params":{"panel":"cross-section"}}
+{"jsonrpc":"2.0","method":"simulation_step"}
+this is no JSON
+{"jsonrpc":"2.0","id":5,"method":"quit"}
+{"jsonrpc":"2.0","id":6,"method":"state"}

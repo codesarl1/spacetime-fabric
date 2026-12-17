@@ -1,0 +1,244 @@
+// Copyright (c) 2026 Jaydeep Saravaiya
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// What the program remembers between runs: as a value, as text and as a file.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
+
+import stf.gfx;
+import stf.view;
+
+using stf::gfx::GpuApi;
+using stf::gfx::ShaderMath;
+using stf::view::Preferences;
+
+namespace {
+
+// A directory of its own for a test, removed with it.
+struct Scratch {
+    Scratch()
+        : path(
+              std::filesystem::temp_directory_path() /
+              ("stf-test-preferences-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {
+        std::filesystem::create_directories(path);
+    }
+    ~Scratch() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path, ignored);
+    }
+    Scratch(const Scratch&) = delete;
+    Scratch& operator=(const Scratch&) = delete;
+    std::filesystem::path path;
+};
+
+std::string contents(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// What a build might start with.
+const Preferences build{.renderer = "dawn", .kernels = "eigen", .typeface = "plex"};
+
+} // namespace
+
+TEST_CASE("preferences start exact, automatic and in step with the display", "[view][preferences]") {
+    const Preferences preferences;
+    CHECK(preferences.renderer.empty());
+    CHECK(preferences.gpu_api == GpuApi::automatic);
+    CHECK(preferences.shader_math == ShaderMath::exact);
+    CHECK(preferences.vsync);
+    CHECK(preferences.kernels.empty());
+    CHECK(preferences.typeface.empty());
+    CHECK(preferences == Preferences{});
+    CHECK_FALSE(preferences == build);
+}
+
+TEST_CASE("preferences say what a renderer is asked for", "[view][preferences]") {
+    Preferences preferences = build;
+    preferences.gpu_api = GpuApi::vulkan;
+    preferences.shader_math = ShaderMath::exact_geometry;
+    preferences.vsync = false;
+    const stf::gfx::RendererOptions options = stf::view::renderer_options(preferences, {.software = true});
+    CHECK(options.api == GpuApi::vulkan);
+    CHECK(options.shader_math == ShaderMath::exact_geometry);
+    CHECK_FALSE(options.vsync);
+    CHECK(options.software); // what the preferences do not cover is the caller's
+
+    const stf::gfx::RendererOptions plain = stf::view::renderer_options(build);
+    CHECK(plain.api == GpuApi::automatic);
+    CHECK(plain.shader_math == ShaderMath::exact);
+    CHECK(plain.vsync);
+    CHECK_FALSE(plain.software);
+}
+
+TEST_CASE("preferences are written as the lines that differ from the program's own choices", "[view][preferences]") {
+    // Nothing chosen: nothing but the comment at the top.
+    const std::string nothing = stf::view::preferences_text(build, build);
+    CHECK(nothing.starts_with("# "));
+    CHECK(nothing.find('=') == std::string::npos);
+    for (std::size_t at = 0; at < nothing.size(); at = nothing.find('\n', at) + 1) {
+        CHECK(nothing[at] == '#'); // every line of it a comment
+    }
+
+    Preferences chosen = build;
+    chosen.shader_math = ShaderMath::exact_geometry;
+    const std::string one = stf::view::preferences_text(chosen, build);
+    CHECK(one == nothing + "shader-arithmetic = geometry\n");
+
+    chosen.renderer = "bgfx";
+    chosen.gpu_api = GpuApi::metal;
+    chosen.shader_math = ShaderMath::fast;
+    chosen.vsync = false;
+    chosen.kernels = "highway";
+    chosen.typeface = "b612";
+    CHECK(stf::view::preferences_text(chosen, build) == nothing + "renderer = bgfx\n"
+                                                                  "gpu-api = metal\n"
+                                                                  "shader-arithmetic = fast\n"
+                                                                  "vsync = off\n"
+                                                                  "kernels = highway\n"
+                                                                  "typeface = b612\n");
+
+    // What differs is counted from the defaults given, not from an empty set.
+    Preferences other_build = build;
+    other_build.kernels = "highway";
+    other_build.vsync = false;
+    CHECK(stf::view::preferences_text(chosen, other_build) == nothing + "renderer = bgfx\n"
+                                                                        "gpu-api = metal\n"
+                                                                        "shader-arithmetic = fast\n"
+                                                                        "typeface = b612\n");
+    CHECK(stf::view::preferences_text(build, other_build) == nothing + "vsync = on\nkernels = eigen\n");
+    // So with the arithmetic: a build whose own choice is the fast one is told of exact, not of fast.
+    Preferences fast_build = build;
+    fast_build.shader_math = ShaderMath::fast;
+    CHECK(stf::view::preferences_text(fast_build, fast_build) == nothing);
+    CHECK(stf::view::preferences_text(build, fast_build) == nothing + "shader-arithmetic = exact\n");
+    chosen = fast_build;
+    chosen.shader_math = ShaderMath::exact_geometry;
+    CHECK(stf::view::preferences_text(chosen, fast_build) == nothing + "shader-arithmetic = geometry\n");
+}
+
+TEST_CASE("preferences are read back from their text", "[view][preferences]") {
+    Preferences chosen = build;
+    chosen.renderer = "bgfx";
+    chosen.gpu_api = GpuApi::d3d12;
+    chosen.shader_math = ShaderMath::exact_geometry;
+    chosen.vsync = false;
+    chosen.kernels = "xsimd";
+    chosen.typeface = "classic";
+    const auto read = stf::view::parse_preferences(stf::view::preferences_text(chosen, build), build);
+    CHECK(read.preferences == chosen);
+    CHECK(read.ignored.empty());
+
+    // What is not in the text is the default given; so a text with nothing is the defaults.
+    const auto nothing = stf::view::parse_preferences("", build);
+    CHECK(nothing.preferences == build);
+    CHECK(nothing.ignored.empty());
+    const auto partial = stf::view::parse_preferences("kernels = scalar\n", build);
+    CHECK(partial.preferences.kernels == "scalar");
+    CHECK(partial.preferences.renderer == "dawn");
+    CHECK(partial.preferences.typeface == "plex");
+    CHECK(partial.preferences.vsync);
+
+    // Spaces, comments, empty lines, Windows line ends and a last line without an end.
+    const auto loose = stf::view::parse_preferences(
+        "  # a comment\r\n\r\n   vsync=off  \r\n\tgpu-api\t=\tauto\r\nshader-arithmetic =fast", chosen);
+    CHECK(loose.ignored.empty());
+    CHECK_FALSE(loose.preferences.vsync);
+    CHECK(loose.preferences.gpu_api == GpuApi::automatic);
+    CHECK(loose.preferences.shader_math == ShaderMath::fast);
+    CHECK(loose.preferences.renderer == "bgfx");
+
+    // Each value has its words.
+    CHECK(stf::view::parse_preferences("vsync = on\n", chosen).preferences.vsync);
+    CHECK(stf::view::parse_preferences("shader-arithmetic = exact\n", chosen).preferences.shader_math ==
+          ShaderMath::exact);
+    CHECK(stf::view::parse_preferences("gpu-api = opengles\n", build).preferences.gpu_api == GpuApi::opengles);
+    // The later line of two counts.
+    CHECK(stf::view::parse_preferences("kernels = scalar\nkernels = highway\n", build).preferences.kernels ==
+          "highway");
+}
+
+TEST_CASE("a line of preferences that cannot be understood changes nothing and is reported", "[view][preferences]") {
+    const auto read = stf::view::parse_preferences("renderer = bgfx\n"
+                                                   "colour = blue\n"              // 2: no such preference
+                                                   "vsync = maybe\n"              // 3
+                                                   "gpu-api = glide\n"            // 4
+                                                   "shader-arithmetic = sloppy\n" // 5
+                                                   "just some words\n"            // 6: no key = value
+                                                   "kernels =\n"                  // 7: no name
+                                                   "typeface = two words\n"       // 8: not one name
+                                                   "renderer = \n"                // 9
+                                                   "kernels = scalar\n",
+                                                   build);
+    CHECK(read.preferences.renderer == "bgfx"); // what can be understood counts
+    CHECK(read.preferences.kernels == "scalar");
+    CHECK(read.preferences.vsync);
+    CHECK(read.preferences.gpu_api == GpuApi::automatic);
+    CHECK(read.preferences.shader_math == ShaderMath::exact);
+    CHECK(read.preferences.typeface == "plex");
+    REQUIRE(read.ignored.size() == 8);
+    CHECK(read.ignored[0] == "line 2: 'colour = blue' is not a preference this program knows");
+    CHECK(read.ignored[1].starts_with("line 3: 'vsync = maybe'"));
+    CHECK(read.ignored[2].starts_with("line 4: 'gpu-api = glide'"));
+    CHECK(read.ignored[3].starts_with("line 5: 'shader-arithmetic = sloppy'"));
+    CHECK(read.ignored[4] == "line 6: 'just some words' is not of the form key = value");
+    CHECK(read.ignored[5].starts_with("line 7: 'kernels = '"));
+    CHECK(read.ignored[6].starts_with("line 8: 'typeface = two words'"));
+    CHECK(read.ignored[7].starts_with("line 9: 'renderer = '"));
+}
+
+TEST_CASE("preferences are kept in a file and found there again", "[view][preferences][disk]") {
+    const Scratch scratch;
+    const std::filesystem::path file = scratch.path / "deeper" / "still" / "preferences.ini";
+
+    // No file: the defaults, and nothing to report.
+    const auto none = stf::view::read_preferences(file, build);
+    CHECK(none.preferences == build);
+    CHECK(none.ignored.empty());
+    CHECK_FALSE(std::filesystem::exists(file)); // reading leaves nothing behind
+
+    Preferences chosen = build;
+    chosen.shader_math = ShaderMath::exact_geometry;
+    chosen.kernels = "highway";
+    REQUIRE(stf::view::write_preferences(chosen, build, file).has_value()); // its directories are made
+    CHECK(contents(file) == stf::view::preferences_text(chosen, build));
+    const auto read = stf::view::read_preferences(file, build);
+    CHECK(read.preferences == chosen);
+    CHECK(read.ignored.empty());
+
+    // Written again, the file holds the new choices and nothing of the old.
+    REQUIRE(stf::view::write_preferences(build, build, file).has_value());
+    CHECK(contents(file) == stf::view::preferences_text(build, build));
+    CHECK(stf::view::read_preferences(file, build).preferences == build);
+
+    // A file written by hand, with a mistake in it.
+    std::ofstream(file) << "typeface = b612\nrenderer: bgfx\n";
+    const auto mended = stf::view::read_preferences(file, build);
+    CHECK(mended.preferences.typeface == "b612");
+    CHECK(mended.preferences.renderer == "dawn");
+    REQUIRE(mended.ignored.size() == 1);
+    CHECK(mended.ignored[0].starts_with("line 2: "));
+
+    // Where nothing can be written, that is said, with the file's name.
+    const std::filesystem::path blocked = scratch.path / "a-file";
+    std::ofstream(blocked) << "in the way\n";
+    const auto failed = stf::view::write_preferences(chosen, build, blocked / "preferences.ini");
+    REQUIRE_FALSE(failed.has_value());
+    CHECK(failed.error() == "cannot write the preferences to '" + (blocked / "preferences.ini").string() + "'");
+    // And what is there in place of a file is reported, not taken for preferences.
+    const auto directory = stf::view::read_preferences(scratch.path, build);
+    CHECK(directory.preferences == build);
+    REQUIRE(directory.ignored.size() == 1);
+    CHECK(directory.ignored[0] == "cannot read '" + scratch.path.string() + "'");
+}
