@@ -37,19 +37,25 @@ namespace gm = constants::de440;
 // Elements, report 2015 (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22). For the
 // planets with moons other than the Earth the entry stands for the whole system (its GM and
 // the position of its barycentre) and is drawn with the planet's radius.
-const std::array<BodyInfo, 11> catalogue = {
-    BodyInfo{"sun", "Sun", 10, gm::gm_sun, 695'700.0e3, {1.00F, 0.86F, 0.42F}, BodyKind::star},
-    BodyInfo{"mercury", "Mercury", 199, gm::gm_mercury, 2'439.4e3, {0.62F, 0.60F, 0.58F}},
-    BodyInfo{"venus", "Venus", 299, gm::gm_venus, 6'051.8e3, {0.91F, 0.80F, 0.56F}},
-    BodyInfo{"earth", "Earth", 399, gm::gm_earth, 6'371.0084e3, {0.27F, 0.52F, 0.95F}},
-    BodyInfo{"moon", "Moon", 301, gm::gm_moon, 1'737.4e3, {0.78F, 0.78F, 0.78F}},
-    BodyInfo{"mars", "Mars", 4, gm::gm_mars_system, 3'389.5e3, {0.86F, 0.42F, 0.26F}},
-    BodyInfo{"jupiter", "Jupiter", 5, gm::gm_jupiter_system, 69'911.0e3, {0.85F, 0.71F, 0.52F}},
-    BodyInfo{"saturn", "Saturn", 6, gm::gm_saturn_system, 58'232.0e3, {0.90F, 0.81F, 0.58F}},
-    BodyInfo{"uranus", "Uranus", 7, gm::gm_uranus_system, 25'362.0e3, {0.62F, 0.86F, 0.90F}},
-    BodyInfo{"neptune", "Neptune", 8, gm::gm_neptune_system, 24'622.0e3, {0.30F, 0.45F, 0.92F}},
-    BodyInfo{"pluto", "Pluto", 9, gm::gm_pluto_system, 1'188.3e3, {0.76F, 0.66F, 0.56F}},
-};
+//
+// Both lists are made on first use, not when the program starts: their entries hold strings, and
+// a list made at start-up could be read, from another library's start-up, before it is made.
+const std::array<BodyInfo, 11>& catalogue() {
+    static const std::array<BodyInfo, 11> entries = {
+        BodyInfo{"sun", "Sun", 10, gm::gm_sun, 695'700.0e3, {1.00F, 0.86F, 0.42F}, BodyKind::star},
+        BodyInfo{"mercury", "Mercury", 199, gm::gm_mercury, 2'439.4e3, {0.62F, 0.60F, 0.58F}},
+        BodyInfo{"venus", "Venus", 299, gm::gm_venus, 6'051.8e3, {0.91F, 0.80F, 0.56F}},
+        BodyInfo{"earth", "Earth", 399, gm::gm_earth, 6'371.0084e3, {0.27F, 0.52F, 0.95F}},
+        BodyInfo{"moon", "Moon", 301, gm::gm_moon, 1'737.4e3, {0.78F, 0.78F, 0.78F}},
+        BodyInfo{"mars", "Mars", 4, gm::gm_mars_system, 3'389.5e3, {0.86F, 0.42F, 0.26F}},
+        BodyInfo{"jupiter", "Jupiter", 5, gm::gm_jupiter_system, 69'911.0e3, {0.85F, 0.71F, 0.52F}},
+        BodyInfo{"saturn", "Saturn", 6, gm::gm_saturn_system, 58'232.0e3, {0.90F, 0.81F, 0.58F}},
+        BodyInfo{"uranus", "Uranus", 7, gm::gm_uranus_system, 25'362.0e3, {0.62F, 0.86F, 0.90F}},
+        BodyInfo{"neptune", "Neptune", 8, gm::gm_neptune_system, 24'622.0e3, {0.30F, 0.45F, 0.92F}},
+        BodyInfo{"pluto", "Pluto", 9, gm::gm_pluto_system, 1'188.3e3, {0.76F, 0.66F, 0.56F}},
+    };
+    return entries;
+}
 
 // Spacecraft. Their masses pull on nothing measurably (Ulysses: 370 kg at launch, the Sun
 // 2e30 kg): they are bodies without a mass, which follow the field of the others. Radii
@@ -58,21 +64,24 @@ const std::array<BodyInfo, 11> catalogue = {
 // Ulysses (ESA and NASA, 1990 to 2009) was sent to Jupiter, whose pull in February 1992
 // turned its orbit 80 degrees out of the plane of the planets, so that it passed over both
 // poles of the Sun every 6.2 years. Its body was 3.2 m x 3.3 m x 2.1 m.
-const std::array<BodyInfo, 1> spacecraft = {
-    BodyInfo{"ulysses", "Ulysses", -55, 0.0, 1.65, {0.93F, 0.93F, 0.98F}, BodyKind::spacecraft},
-};
+const std::array<BodyInfo, 1>& spacecraft() {
+    static const std::array<BodyInfo, 1> entries = {
+        BodyInfo{"ulysses", "Ulysses", -55, 0.0, 1.65, {0.93F, 0.93F, 0.98F}, BodyKind::spacecraft},
+    };
+    return entries;
+}
 
 // The embedded Horizons responses, parsed on first use; one table per catalogue entry, then
 // one per spacecraft.
 const std::vector<EphemerisTable>& reference_tables() {
     static const std::vector<EphemerisTable> tables = [] {
         std::vector<EphemerisTable> result;
-        result.reserve(catalogue.size() + spacecraft.size());
+        result.reserve(catalogue().size() + spacecraft().size());
         std::vector<const BodyInfo*> all;
-        for (const BodyInfo& body : catalogue) {
+        for (const BodyInfo& body : catalogue()) {
             all.push_back(&body);
         }
-        for (const BodyInfo& craft : spacecraft) {
+        for (const BodyInfo& craft : spacecraft()) {
             all.push_back(&craft);
         }
         for (const BodyInfo* entry : all) {
@@ -104,11 +113,11 @@ const std::vector<EphemerisTable>& reference_tables() {
 } // namespace
 
 std::span<const BodyInfo> body_catalogue() noexcept {
-    return catalogue;
+    return catalogue();
 }
 
 std::span<const BodyInfo> spacecraft_catalogue() noexcept {
-    return spacecraft;
+    return spacecraft();
 }
 
 double horizon_radius(double gm) noexcept {
@@ -116,12 +125,12 @@ double horizon_radius(double gm) noexcept {
 }
 
 const BodyInfo* find_body(std::string_view key) noexcept {
-    for (const BodyInfo& body : catalogue) {
+    for (const BodyInfo& body : catalogue()) {
         if (body.key == key) {
             return &body;
         }
     }
-    for (const BodyInfo& craft : spacecraft) {
+    for (const BodyInfo& craft : spacecraft()) {
         if (craft.key == key) {
             return &craft;
         }
@@ -134,9 +143,9 @@ const EphemerisTable* reference_ephemeris(std::string_view body_key) {
     if (body == nullptr) {
         return nullptr;
     }
-    const bool is_craft = body >= spacecraft.data() && body < spacecraft.data() + spacecraft.size();
-    const std::size_t index = is_craft ? catalogue.size() + static_cast<std::size_t>(body - spacecraft.data())
-                                       : static_cast<std::size_t>(body - catalogue.data());
+    const bool is_craft = body >= spacecraft().data() && body < spacecraft().data() + spacecraft().size();
+    const std::size_t index = is_craft ? catalogue().size() + static_cast<std::size_t>(body - spacecraft().data())
+                                       : static_cast<std::size_t>(body - catalogue().data());
     return &reference_tables()[index];
 }
 
