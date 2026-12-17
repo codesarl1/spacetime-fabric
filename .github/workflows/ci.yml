@@ -75,17 +75,6 @@ jobs:
           choco upgrade ninja --no-progress -y
           & "C:/Program Files/LLVM/bin/clang++.exe" --version
 
-      # Programs built with AddressSanitizer load its runtime, a DLL that Windows finds only on
-      # the search path.
-      - name: Put the sanitizer runtime on the search path (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          $resources = & "C:/Program Files/LLVM/bin/clang++.exe" -print-resource-dir
-          $runtime = Get-ChildItem -Path $resources -Recurse -Filter 'clang_rt.asan_dynamic*.dll' | Select-Object -First 1
-          if (-not $runtime) { throw "no AddressSanitizer runtime under $resources" }
-          Write-Output "AddressSanitizer runtime: $($runtime.FullName)"
-          Add-Content -Path $env:GITHUB_PATH -Value $runtime.DirectoryName
-
       - name: Cache dependency sources
         uses: actions/cache@v6
         with:
@@ -156,17 +145,6 @@ jobs:
           choco upgrade llvm --version "$env:LLVM_WINDOWS_VERSION" --no-progress -y
           choco upgrade ninja --no-progress -y
           & "C:/Program Files/LLVM/bin/clang++.exe" --version
-
-      # Programs built with AddressSanitizer load its runtime, a DLL that Windows finds only on
-      # the search path.
-      - name: Put the sanitizer runtime on the search path (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          $resources = & "C:/Program Files/LLVM/bin/clang++.exe" -print-resource-dir
-          $runtime = Get-ChildItem -Path $resources -Recurse -Filter 'clang_rt.asan_dynamic*.dll' | Select-Object -First 1
-          if (-not $runtime) { throw "no AddressSanitizer runtime under $resources" }
-          Write-Output "AddressSanitizer runtime: $($runtime.FullName)"
-          Add-Content -Path $env:GITHUB_PATH -Value $runtime.DirectoryName
 
       - name: Cache dependency sources
         uses: actions/cache@v6

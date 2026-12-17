@@ -279,7 +279,7 @@ compiles nothing it does not use.
 | `STF_C_API_SHARED` | `ON` (default), `OFF` | Also build the engine's C interface as a shared library (`libstf`), for programs in other languages. The static one (`stf::c`) is always built. |
 | `STF_AUTOMATION` | `ON` (default), `OFF` | Build what lets a program drive a session: the module `stf.control`, the command `stf serve` and the option `spacetime_fabric --serve` (JSON-RPC 2.0 and MCP). Fetches nlohmann/json. The `minimal` preset turns it off. |
 | `STF_CXX_STANDARD` | `23` (default), `26` | Language standard for the project's own code. |
-| `STF_SANITIZE` | `OFF`, `ON` | AddressSanitizer and UBSan on the project's own code. |
+| `STF_SANITIZE` | `OFF`, `ON` | AddressSanitizer and UBSan on the project's own code (Linux and macOS; on Windows LLVM's sanitizers need the release C runtime, so they are left out). |
 | `STF_OPTIMIZE_DEBUG` | `OFF` (default), `ON` | Compile the project's own code with `-O1` in Debug builds: the tests run several times faster, a debugger shows a little less. The `dev` and `headless` presets turn it on. |
 
 Not every value is implemented yet (`STF_BUNDLE_SOFTWARE_RENDERER=ON` is not); an

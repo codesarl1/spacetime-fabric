@@ -65,7 +65,7 @@ if(TARGET stf_c_shared)
     # And from a language that is neither C nor C++. A library built with the sanitizers
     # cannot be loaded into a program that was not.
     find_package(Python3 COMPONENTS Interpreter QUIET)
-    if(Python3_FOUND AND NOT STF_SANITIZE)
+    if(Python3_FOUND AND NOT STF_SANITIZERS_USED)
         add_test(NAME capi.python_uses_the_shared_library
             COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/examples/python/shells.py" "$<TARGET_FILE:stf_c_shared>")
         set_tests_properties(capi.python_uses_the_shared_library PROPERTIES

@@ -8,7 +8,7 @@
 # The engine installed, moved, and used by a project outside this build: see check.cmake.
 #
 # Not in a build with the sanitizers: its libraries only link into programs built with them.
-if(STF_SANITIZE)
+if(STF_SANITIZERS_USED)
     return()
 endif()
 

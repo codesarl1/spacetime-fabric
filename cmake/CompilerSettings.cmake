@@ -47,23 +47,24 @@ endif()
 set(_stf_sanitizer_flags -fsanitize=address,undefined -fno-omit-frame-pointer
     -fno-sanitize-recover=undefined)
 
+# Not on Windows: LLVM's sanitizers there work only with the release C runtime, and a Debug
+# build uses the debug one (programs stop in it before they start). The same code is checked
+# by the sanitized builds on Linux and macOS.
+set(STF_SANITIZERS_USED OFF)
+if(STF_SANITIZE AND NOT (WIN32 OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+    set(STF_SANITIZERS_USED ON)
+endif()
+
 # Sanitizer flags only. Used for third-party code that exchanges standard containers with our
 # sanitized code (Catch2), so that container annotations stay consistent.
 function(stf_apply_sanitizers target)
-    if(STF_SANITIZE AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    if(STF_SANITIZERS_USED)
         get_target_property(_type ${target} TYPE)
         if(_type STREQUAL "INTERFACE_LIBRARY")
             return()
         endif()
         target_compile_options(${target} PRIVATE ${_stf_sanitizer_flags})
         target_link_options(${target} PUBLIC ${_stf_sanitizer_flags})
-        # Microsoft's standard library marks the memory of its containers (strings, vectors,
-        # optionals) for AddressSanitizer, and the linker refuses objects that disagree on it;
-        # the libraries we use are not built with the sanitizer, so the marking is left out (the
-        # sanitizer still checks everything else).
-        if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-            target_compile_definitions(${target} PRIVATE _DISABLE_STL_ANNOTATION)
-        endif()
     endif()
 endfunction()
 
