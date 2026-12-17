@@ -8,7 +8,7 @@
 # Toolchain: upstream LLVM on Windows (LLVM installer), using Microsoft's standard library and
 # Windows SDK, which come with the Visual Studio Build Tools.
 #
-# NOT YET EXERCISED: written from the macOS toolchain's requirements; CI is its first real test.
+# Built and tested by CI on GitHub's Windows machines, with LLVM from Chocolatey.
 
 if(DEFINED ENV{STF_LLVM_ROOT})
     set(_stf_llvm_hints "$ENV{STF_LLVM_ROOT}/bin")
@@ -25,3 +25,10 @@ find_program(STF_CLANG_SCAN_DEPS NAMES clang-scan-deps HINTS ${_stf_llvm_hints} 
 set(CMAKE_C_COMPILER "${STF_CLANG}")
 set(CMAKE_CXX_COMPILER "${STF_CLANGXX}")
 set(CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS "${STF_CLANG_SCAN_DEPS}" CACHE FILEPATH "C++ module dependency scanner")
+
+# STF_STATIC_RUNTIME: Microsoft's C and C++ runtime linked into the programs and libraries, for
+# programs given to others (a Windows without the Visual C++ Redistributable lacks the DLLs).
+# Every target, the libraries we use included, must use the same one.
+if(STF_STATIC_RUNTIME)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()

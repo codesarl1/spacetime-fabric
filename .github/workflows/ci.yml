@@ -5,10 +5,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Continuous integration: build and test on macOS, Linux and Windows with upstream LLVM.
-#
-# Only the macOS steps have been run (locally, by the same commands); the Linux and Windows
-# jobs have not been exercised, and may need their package names and toolchain files adjusted.
+# Continuous integration: build and test on macOS, Linux and Windows with upstream LLVM, and
+# package the programs of each (kept with the run, to be attached to a release by hand).
 name: CI
 
 on:
@@ -112,8 +110,9 @@ jobs:
       - name: Test (minimal)
         run: ctest --preset minimal --parallel 4
 
-  # The application with both of its renderers (Dawn and bgfx: the dev preset builds the two).
-  # GPU tests run where the runner offers an adapter.
+  # The application with both of its renderers (Dawn and bgfx), as it is given to others: the
+  # release build, with the C++ runtime linked in. GPU tests run where the runner offers an
+  # adapter. Then the programs are packaged.
   application:
     name: application / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -156,15 +155,92 @@ jobs:
           key: deps-app-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/RendererDependencies.cmake') }}
 
       - name: Configure
-        run: cmake --preset dev
+        run: cmake --preset release -DSTF_STATIC_RUNTIME=ON
       - name: Build
-        run: cmake --build --preset dev -- -k 0
+        run: cmake --build --preset release -- -k 0
       - name: Test
-        run: ctest --preset dev --parallel 4
+        run: ctest --preset release --parallel 4
 
       - name: Renderer tests (macOS, Windows)
         if: runner.os != 'Linux'
-        run: ctest --preset dev-gpu
+        run: ctest --preset release-gpu
       - name: Renderer tests (Linux, software Vulkan under a virtual display)
         if: runner.os == 'Linux'
-        run: xvfb-run -a ctest --preset dev-gpu
+        run: xvfb-run -a ctest --preset release-gpu
+
+      # The installation (programs, libraries, header, CMake package, and the licence, credits,
+      # references and notices of everything in them) with the README beside it.
+      - name: Package
+        shell: bash
+        run: |
+          version=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -n 1)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-ARM64) platform=macos-arm64 ;;
+            Linux-X64) platform=linux-x86_64 ;;
+            Windows-X64) platform=windows-x86_64 ;;
+            *) echo "no package name for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          name="spacetime-fabric-$version-$platform"
+          cmake --install build/release --prefix "dist/$name"
+          cp README.md "dist/$name/"
+          echo "PACKAGE=$name" >> "$GITHUB_ENV"
+
+      # The packaged programs must need nothing but the operating system.
+      - name: Check what the packaged programs need (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          cd "dist/$PACKAGE"
+          for file in bin/* lib/libstf*.dylib; do
+            echo "== $file"; otool -L "$file" | tail -n +2
+            otool -l "$file" | grep -A3 LC_BUILD_VERSION | grep minos
+            if otool -L "$file" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/|@rpath/libstf)'; then
+              echo "$file needs a library macOS does not have"; exit 1
+            fi
+          done
+          bin/stf --version
+      - name: Check what the packaged programs need (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd "dist/$PACKAGE"
+          for file in bin/* lib/libstf.so*; do
+            [ -L "$file" ] && continue
+            echo "== $file"; ldd "$file"
+            if ldd "$file" | grep -E 'libc\+\+|libunwind|not found'; then
+              echo "$file needs a library most Linux systems do not have"; exit 1
+            fi
+          done
+          bin/stf --version
+      - name: Check what the packaged programs need (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cd "dist/$PACKAGE"
+          for file in bin/*.exe bin/*.dll; do
+            echo "== $file"
+            "/c/Program Files/LLVM/bin/llvm-objdump.exe" -p "$file" | grep "DLL Name" | tee needed.txt
+            if grep -iE 'msvcp|vcruntime|api-ms-win-crt|ucrtbase' needed.txt; then
+              echo "$file needs the Visual C++ runtime"; exit 1
+            fi
+          done
+          rm needed.txt
+          bin/stf.exe --version
+
+      - name: Archive
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = Linux ]; then
+            tar -czf "$PACKAGE.tar.gz" "$PACKAGE"; echo "ARCHIVE=dist/$PACKAGE.tar.gz" >> "$GITHUB_ENV"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            7z a -tzip "$PACKAGE.zip" "$PACKAGE" > /dev/null; echo "ARCHIVE=dist/$PACKAGE.zip" >> "$GITHUB_ENV"
+          else
+            zip -qry "$PACKAGE.zip" "$PACKAGE"; echo "ARCHIVE=dist/$PACKAGE.zip" >> "$GITHUB_ENV"
+          fi
+      - name: Keep the package with the run
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.ARCHIVE }}
+          archive: false
+          if-no-files-found: error

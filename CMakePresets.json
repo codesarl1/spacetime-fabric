@@ -102,6 +102,13 @@
             "configurePreset": "dev",
             "output": { "outputOnFailure": true },
             "filter": { "include": { "label": "^gpu$" } }
+        },
+        {
+            "name": "release-gpu",
+            "displayName": "Renderer tests of the release build (need a GPU or CPU adapter)",
+            "configurePreset": "release",
+            "output": { "outputOnFailure": true },
+            "filter": { "include": { "label": "^gpu$" } }
         }
     ]
 }

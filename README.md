@@ -82,9 +82,31 @@ find a mistake, please open an issue: see [CONTRIBUTING.md](CONTRIBUTING.md).
 The program is built on a great deal of open-source software and on data from NASA/JPL:
 [CREDITS.md](CREDITS.md) lists all of it.
 
+## Download
+
+Each [release](https://github.com/codesarl1/spacetime-fabric/releases) has the programs ready
+to run:
+
+| System | File | Needs |
+|---|---|---|
+| macOS | `spacetime-fabric-<version>-macos-arm64.zip` | A Mac with Apple silicon (M1 or later) and macOS 26 or newer |
+| Linux | `spacetime-fabric-<version>-linux-x86_64.tar.gz` | A 64-bit PC with Ubuntu 24.04 or a system as recent (glibc 2.39 or newer), and Vulkan or OpenGL drivers |
+| Windows | `spacetime-fabric-<version>-windows-x86_64.zip` | 64-bit Windows 10 or 11 |
+
+Unpack it and start `bin/spacetime_fabric` (`bin\spacetime_fabric.exe` on Windows). Beside it
+are `stf`, the program for the command line, and the engine's libraries and header for
+programs of your own; `share/doc/SpacetimeFabric` has the licence and the credits.
+
+The programs are not signed, so the first time the system warns about them:
+
+- **macOS** says the developer cannot be verified. Clear the mark macOS puts on downloaded
+  files with `xattr -dr com.apple.quarantine spacetime-fabric-*`, or allow the program once
+  under System Settings → Privacy & Security → Open Anyway.
+- **Windows** shows "Windows protected your PC": choose More info → Run anyway.
+
 ## Quick start
 
-On macOS with [Homebrew](https://brew.sh):
+To build it yourself, on macOS with [Homebrew](https://brew.sh):
 
 ```sh
 brew install llvm ninja cmake

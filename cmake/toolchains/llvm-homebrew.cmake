@@ -44,3 +44,10 @@ set(CMAKE_AR "${STF_LLVM_ROOT}/bin/llvm-ar" CACHE FILEPATH "Archiver")
 set(CMAKE_RANLIB "${STF_LLVM_ROOT}/bin/llvm-ranlib" CACHE FILEPATH "Ranlib")
 set(CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS "${STF_LLVM_ROOT}/bin/clang-scan-deps"
     CACHE FILEPATH "C++ module dependency scanner")
+
+# The oldest macOS the programs run on (unless told otherwise): 26, the first whose C++ library
+# reads floating-point numbers with std::from_chars, which the scenario and Horizons readers
+# use. Every Mac with Apple silicon can run it.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "Oldest macOS the programs run on" FORCE)
+endif()

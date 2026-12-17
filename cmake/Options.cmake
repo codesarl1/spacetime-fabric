@@ -32,6 +32,8 @@ option(STF_C_API_SHARED
 option(STF_AUTOMATION
     "Build what lets another program drive Spacetime Fabric (JSON-RPC 2.0 and MCP; fetches nlohmann/json)" ON)
 
+option(STF_STATIC_RUNTIME
+    "Link the C++ runtime into the programs (Linux: LLVM's libc++; Windows: Microsoft's), so that they run where it is not installed" OFF)
 option(STF_BUILD_TESTS "Build the test suites" ON)
 option(STF_SANITIZE "Build Spacetime Fabric targets with AddressSanitizer and UBSan" OFF)
 option(STF_OPTIMIZE_DEBUG
@@ -149,6 +151,7 @@ function(stf_print_configuration)
     endif()
     message(STATUS "  SIMD default    : ${STF_SIMD} (highway=${STF_ENABLE_HIGHWAY}, xsimd=${STF_ENABLE_XSIMD})")
     message(STATUS "  automation      : ${STF_AUTOMATION}")
+    message(STATUS "  static runtime  : ${STF_STATIC_RUNTIME}")
     if(STF_SANITIZE AND NOT STF_SANITIZERS_USED)
         message(STATUS "  sanitizers      : not on Windows (LLVM's need the release C runtime)")
     else()

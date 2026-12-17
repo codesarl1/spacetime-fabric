@@ -8,7 +8,7 @@
 # Toolchain: upstream LLVM with libc++ on Linux (packages from apt.llvm.org or the distribution:
 # clang, libc++-dev, libc++abi-dev, clang-tools for clang-scan-deps).
 #
-# NOT YET EXERCISED: written from the macOS toolchain's requirements; CI is its first real test.
+# Built and tested by CI on GitHub's Ubuntu 24.04 machines, with LLVM from apt.llvm.org.
 
 if(DEFINED ENV{STF_LLVM_ROOT})
     set(_stf_llvm_hints "$ENV{STF_LLVM_ROOT}/bin")
@@ -29,3 +29,12 @@ set(CMAKE_CXX_FLAGS_INIT "-stdlib=libc++")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-stdlib=libc++")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-stdlib=libc++")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "-stdlib=libc++")
+
+# STF_STATIC_RUNTIME: LLVM's C++ library linked into the programs and libraries, for programs
+# given to others (most Linux systems do not have libc++). Its licence asks nothing of code
+# compiled into a program (the LLVM exception to Apache 2.0).
+if(STF_STATIC_RUNTIME)
+    foreach(_kind EXE SHARED MODULE)
+        string(APPEND CMAKE_${_kind}_LINKER_FLAGS_INIT " -static-libstdc++")
+    endforeach()
+endif()
