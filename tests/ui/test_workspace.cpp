@@ -463,7 +463,8 @@ TEST_CASE("the interface can be set in every typeface of the build", "[ui][gpu][
         if (capital_height == 0.0F) {
             capital_height = tall;
         }
-        CHECK(std::abs(tall - capital_height) <= 0.5F);
+        // (To a pixel of the screen: on a screen of one pixel a point, glyphs are drawn in whole points.)
+        CHECK(std::abs(tall - capital_height) <= 1.0F);
         CHECK(tall > 0.5F * size);
         CHECK(tall < 0.7F * size);
         // Its figures are all one width, so that numbers do not jitter as they change.

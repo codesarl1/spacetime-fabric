@@ -199,7 +199,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
     add_test(NAME app.${_renderer}.lists_gpu_adapters COMMAND spacetime_fabric --list-gpu --renderer ${_renderer})
     set_tests_properties(app.${_renderer}.lists_gpu_adapters PROPERTIES
         LABELS gpu
-        PASS_REGULAR_EXPRESSION "^Renderer +API +Type +Device\n(${_renderer} +[a-z0-9]+ +[^\n]+\n)+$")
+        PASS_REGULAR_EXPRESSION "(^|\n)Renderer +API +Type +Device\n(${_renderer} +[a-z0-9]+ +[^\n]+\n)+$")
 
     # Opens a window, runs the simulation for a number of frames, reads the last one back from the
     # GPU and writes it as a PNG. The application exits non-zero if the GPU reported any error.
@@ -545,7 +545,7 @@ if(_renderer_count GREATER 1)
     add_test(NAME app.lists_the_adapters_of_every_renderer COMMAND spacetime_fabric --list-gpu)
     set_tests_properties(app.lists_the_adapters_of_every_renderer PROPERTIES
         LABELS gpu
-        PASS_REGULAR_EXPRESSION "^Renderer +API +Type +Device\n(${_first} +[^\n]+\n)+(${_second} +[^\n]+\n)+$")
+        PASS_REGULAR_EXPRESSION "(^|\n)Renderer +API +Type +Device\n(${_first} +[^\n]+\n)+(${_second} +[^\n]+\n)+$")
 else()
     # With one, "the next" is the same again.
     add_test(NAME app.switches_to_the_only_renderer COMMAND spacetime_fabric --frames=6 --switch-renderer 3)

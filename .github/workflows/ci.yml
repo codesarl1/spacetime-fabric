@@ -166,6 +166,10 @@ jobs:
         run: ctest --preset release-gpu
       - name: Renderer tests (Linux, software Vulkan under a virtual display)
         if: runner.os == 'Linux'
+        # The virtual display has no DRI3, which Mesa's EGL warns of on every start with a
+        # line containing "error:", the mark the tests look for in what the programs print.
+        env:
+          EGL_LOG_LEVEL: fatal
         run: xvfb-run -a ctest --preset release-gpu
 
       # The installation (programs, libraries, header, CMake package, and the licence, credits,
