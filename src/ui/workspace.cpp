@@ -360,17 +360,19 @@ void Workspace::draw_menu_bar(view::Session& session, gfx::Renderer& renderer, c
             show_preferences_ = true;
             rebuild_layout_ = true;
         }
-        ImGui::Separator();
-        if (ImGui::BeginMenu("Typeface")) {
-            for (const std::string_view name : font_names()) {
-                const bool current = name == current_font();
-                if (ImGui::MenuItem(std::string(font_title(name)).c_str(), nullptr, current) && !current) {
-                    view::Preferences wanted = preferences_in_use(renderer, frame_info);
-                    wanted.typeface = std::string(name);
-                    requested_preferences_ = std::move(wanted);
+        if (font_names().size() >= 2) { // (a build with one typeface offers no choice)
+            ImGui::Separator();
+            if (ImGui::BeginMenu("Typeface")) {
+                for (const std::string_view name : font_names()) {
+                    const bool current = name == current_font();
+                    if (ImGui::MenuItem(std::string(font_title(name)).c_str(), nullptr, current) && !current) {
+                        view::Preferences wanted = preferences_in_use(renderer, frame_info);
+                        wanted.typeface = std::string(name);
+                        requested_preferences_ = std::move(wanted);
+                    }
                 }
+                ImGui::EndMenu();
             }
-            ImGui::EndMenu();
         }
         ImGui::Separator();
         ImGui::MenuItem("Dear ImGui demo", nullptr, &show_demo_);

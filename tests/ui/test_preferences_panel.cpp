@@ -121,15 +121,18 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     CHECK(*wanted == expected);
     CHECK(stf::kernels::active().name == kernels_in_use);
 
-    // The typeface, by what it is called.
-    REQUIRE(stf::ui::font_names().size() >= 2);
-    const std::string_view other_typeface = stf::ui::font_names()[typeface_in_use == stf::ui::font_names()[0] ? 1 : 0];
-    pick("Typeface", stf::ui::font_title(other_typeface));
-    wanted = workspace.take_preferences();
-    REQUIRE(wanted.has_value());
-    expected = in_use;
-    expected.typeface = std::string(other_typeface);
-    CHECK(*wanted == expected);
+    // The typeface, by what it is called, where the build has more than one (with one, the
+    // "other" is that one).
+    const auto fonts = stf::ui::font_names();
+    const std::string_view other_typeface = fonts.size() >= 2 ? fonts[typeface_in_use == fonts[0] ? 1 : 0] : fonts[0];
+    if (fonts.size() >= 2) {
+        pick("Typeface", stf::ui::font_title(other_typeface));
+        wanted = workspace.take_preferences();
+        REQUIRE(wanted.has_value());
+        expected = in_use;
+        expected.typeface = std::string(other_typeface);
+        CHECK(*wanted == expected);
+    }
     CHECK(stf::ui::current_font() == typeface_in_use);
 
     // Whether pictures wait for the display.
@@ -150,35 +153,43 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     application.preferences.vsync = true;
     application.frames(session, 2);
 
-    // The graphics interface: one of this machine's by name, or whichever is best. Each is
-    // offered once, whatever number of devices offer it.
+    // The graphics interface: one of this machine's by name, or whichever is best, where there
+    // are two or more. Each is offered once, whatever number of devices offer it.
     REQUIRE_FALSE(application.adapters.empty());
     const stf::gfx::AdapterInfo& adapter = application.renderer->adapter();
     const std::string entry(stf::gfx::to_string(adapter.api));
-    pick("GPU API", entry);
-    wanted = workspace.take_preferences();
-    REQUIRE(wanted.has_value());
-    expected = in_use;
-    expected.gpu_api = adapter.api;
-    CHECK(*wanted == expected);
-    pick("GPU API", "Automatic"); // which it is
-    CHECK_FALSE(workspace.take_preferences().has_value());
-    application.preferences.gpu_api = adapter.api;
-    application.frames(session, 2);
-    pick("GPU API", entry); // which it is now
-    CHECK_FALSE(workspace.take_preferences().has_value());
-    pick("GPU API", "Automatic");
-    wanted = workspace.take_preferences();
-    REQUIRE(wanted.has_value());
-    CHECK(wanted->gpu_api == GpuApi::automatic);
-    application.preferences.gpu_api = GpuApi::automatic;
-    application.frames(session, 2);
+    std::vector<GpuApi> apis;
+    for (const stf::gfx::AdapterInfo& one : application.adapters) {
+        if (!std::ranges::contains(apis, one.api)) {
+            apis.push_back(one.api);
+        }
+    }
+    if (apis.size() >= 2) {
+        pick("GPU API", entry);
+        wanted = workspace.take_preferences();
+        REQUIRE(wanted.has_value());
+        expected = in_use;
+        expected.gpu_api = adapter.api;
+        CHECK(*wanted == expected);
+        pick("GPU API", "Automatic"); // which it is
+        CHECK_FALSE(workspace.take_preferences().has_value());
+        application.preferences.gpu_api = adapter.api;
+        application.frames(session, 2);
+        pick("GPU API", entry); // which it is now
+        CHECK_FALSE(workspace.take_preferences().has_value());
+        pick("GPU API", "Automatic");
+        wanted = workspace.take_preferences();
+        REQUIRE(wanted.has_value());
+        CHECK(wanted->gpu_api == GpuApi::automatic);
+        application.preferences.gpu_api = GpuApi::automatic;
+        application.frames(session, 2);
+    }
 
     // Another rendering library, where the build has one.
     const auto renderers = stf::gfx::renderer_names();
-    pick("Renderer", STF_TEST_RENDERER);
-    CHECK_FALSE(workspace.take_preferences().has_value());
     if (renderers.size() >= 2) {
+        pick("Renderer", STF_TEST_RENDERER);
+        CHECK_FALSE(workspace.take_preferences().has_value());
         const std::string_view other = renderers[renderers[0] == STF_TEST_RENDERER ? 1 : 0];
         pick("Renderer", other);
         wanted = workspace.take_preferences();

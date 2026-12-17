@@ -173,6 +173,7 @@ needs the Windows SDK.
 |---|---|---|---|
 | The engine, the C interface, `stf` and their tests | `minimal` | 40 MB (Eigen, Catch2) | 0.8 GB |
 | The same with every kernel set and automation | `headless-release` | 80 MB | 0.9 GB |
+| The application, optimised, with one of each alternative (bgfx alone) | `lean` | 0.5 GB | 1.1 GB |
 | The application, optimised, with both renderers | `release` | 1.1 GB | 1.3 GB |
 | Everything, for development (Debug, sanitizers) | `dev` | 1.1 GB | 7.4 GB |
 
@@ -218,8 +219,17 @@ ctest --preset dev               # everything that needs no GPU
 ctest --preset dev-gpu           # draws pictures and the whole interface on the GPU; windows appear briefly
 ```
 
-Presets: `headless`, `headless-release`, `dev`, `release`, and `minimal` (no renderer, no
-SIMD library and no automation: the leanest configuration, kept building and tested).
+Presets: `headless`, `headless-release`, `dev`, `release`, `minimal` (no renderer, no
+SIMD library and no automation: the leanest configuration, kept building and tested), and
+`lean`: the whole application with one of each alternative (bgfx, the smaller renderer,
+through the system's own GPU API; one typeface; no SIMD library), so that it offers no
+choices among them:
+
+```sh
+cmake --preset lean && cmake --build --preset lean
+build/lean/src/app/spacetime_fabric
+ctest --preset lean && ctest --preset lean-gpu
+```
 
 The `dev` build checks every memory access and is only lightly optimised (`-O1`, the
 `STF_OPTIMIZE_DEBUG` switch), which makes the physics three to nine times slower than in
@@ -293,7 +303,7 @@ compiles nothing it does not use.
 | CMake option | Values | Effect |
 |---|---|---|
 | `STF_RENDERERS` | `dawn` (default), `bgfx`, both (`dawn;bgfx`), `none` | Rendering libraries to build; with both, the first is the one used unless `--renderer` or the Preferences panel chooses the other. `none` is headless. The `dev` and `release` presets build both. |
-| `STF_GPU_APIS` | `auto` (default) or a list of `metal`, `d3d12`, `d3d11`, `vulkan`, `opengl`, `opengles` | Native GPU APIs compiled in. `auto` is everything the OS offers. |
+| `STF_GPU_APIS` | `auto` (default), `native`, or a list of `metal`, `d3d12`, `d3d11`, `vulkan`, `opengl`, `opengles` | Native GPU APIs compiled in. `auto` is everything the OS offers; `native` is its own one alone (Metal, Direct3D 12 or Vulkan). |
 | `STF_BUNDLE_SOFTWARE_RENDERER` | `OFF` (default), `ON` | Build a CPU renderer into the application. |
 | `STF_FONTS` | `plex;b612` (default), either alone, `none` | Typefaces compiled into the interface (420 kB of the program for `plex`, 250 kB for `b612`); the first is the one used unless `--font` or the Preferences panel chooses another. `none` leaves Dear ImGui's built-in one, which is always there as `classic`. |
 | `STF_SIMD` | `scalar`, `eigen` (default), `highway`, `xsimd` | Kernel implementation used unless `--simd` or the Preferences panel chooses another. |

@@ -464,60 +464,76 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
     // --- Drawing ------------------------------------------------------------------------------
     ImGui::TableNextColumn();
     ImGui::SeparatorText("Drawing");
-    ImGui::SetNextItemWidth(chooser);
-    if (ImGui::BeginCombo("Renderer", in_use.renderer.c_str())) {
-        if (info.renderers.empty()) {
-            ImGui::Selectable(in_use.renderer.c_str(), true);
-        }
-        for (const std::string_view other : info.renderers) {
-            if (ImGui::Selectable(std::string(other).c_str(), other == in_use.renderer)) {
-                wanted.renderer = std::string(other);
+    // A setting the build leaves no choice in is stated, not offered.
+    if (info.renderers.size() >= 2) {
+        ImGui::SetNextItemWidth(chooser);
+        if (ImGui::BeginCombo("Renderer", in_use.renderer.c_str())) {
+            for (const std::string_view other : info.renderers) {
+                if (ImGui::Selectable(std::string(other).c_str(), other == in_use.renderer)) {
+                    wanted.renderer = std::string(other);
+                }
             }
+            ImGui::EndCombo();
         }
-        ImGui::EndCombo();
+        ImGui::SetItemTooltip("The rendering libraries this build contains: each draws the same picture\n"
+                              "through the graphics interfaces below, in its own way.\n"
+                              "Choosing another replaces the renderer; the simulation carries on.\n"
+                              "Which exist is decided when the program is built (STF_RENDERERS).");
+    } else {
+        text("Renderer: {}", in_use.renderer);
+        ImGui::SetItemTooltip("The one rendering library this build contains\n"
+                              "(decided when the program is built: STF_RENDERERS).");
     }
-    ImGui::SetItemTooltip("The rendering libraries this build contains: each draws the same picture\n"
-                          "through the graphics interfaces below, in its own way.\n"
-                          "Choosing another replaces the renderer; the simulation carries on.\n"
-                          "Which exist is decided when the program is built (STF_RENDERERS).");
 
     const gfx::AdapterInfo& adapter = renderer.adapter();
     const bool automatic = in_use.gpu_api == gfx::GpuApi::automatic;
     const std::string api_in_use = automatic ? std::format("Automatic ({})", gfx::to_string(adapter.api))
                                              : std::string(gfx::to_string(adapter.api));
-    ImGui::SetNextItemWidth(chooser);
-    if (ImGui::BeginCombo("GPU API", api_in_use.c_str())) {
-        if (ImGui::Selectable("Automatic", automatic)) {
-            wanted.gpu_api = gfx::GpuApi::automatic;
+    // One entry for each API: what is chosen is the API, and the renderer takes the first
+    // device that offers it (a dedicated GPU before an integrated one). The devices are named
+    // in the entry's tooltip.
+    std::vector<gfx::GpuApi> apis;
+    for (const gfx::AdapterInfo& other : info.adapters) {
+        if (!std::ranges::contains(apis, other.api)) {
+            apis.push_back(other.api);
         }
-        ImGui::SetItemTooltip("The best this system offers, whichever that is.");
-        // One entry for each API: what is chosen is the API, and the renderer takes the first
-        // device that offers it (a dedicated GPU before an integrated one). The devices are
-        // named in the entry's tooltip.
-        std::vector<gfx::GpuApi> listed;
-        for (const gfx::AdapterInfo& other : info.adapters) {
-            if (std::ranges::contains(listed, other.api)) {
-                continue;
-            }
-            listed.push_back(other.api);
-            std::string devices;
-            for (const gfx::AdapterInfo& one : info.adapters) {
-                if (one.api == other.api) {
-                    devices += std::format("{}{} ({})", devices.empty() ? "" : "\n", one.device, one.kind);
-                }
-            }
-            if (ImGui::Selectable(std::string(gfx::to_string(other.api)).c_str(),
-                                  !automatic && other.api == adapter.api)) {
-                wanted.gpu_api = other.api;
-            }
-            ImGui::SetItemTooltip(
-                "%s", std::format("Devices it is offered on, the first of which is used:\n{}", devices).c_str());
-        }
-        ImGui::EndCombo();
     }
-    ImGui::SetItemTooltip("The graphics interfaces this renderer can draw through on this machine.\n"
-                          "Choosing another replaces the renderer; the simulation carries on.\n"
-                          "Which exist is decided when the program is built (STF_GPU_APIS).");
+    const auto devices_of = [&](gfx::GpuApi api) {
+        std::string devices;
+        for (const gfx::AdapterInfo& one : info.adapters) {
+            if (one.api == api) {
+                devices += std::format("{}{} ({})", devices.empty() ? "" : "\n", one.device, one.kind);
+            }
+        }
+        return devices;
+    };
+    if (apis.size() >= 2) {
+        ImGui::SetNextItemWidth(chooser);
+        if (ImGui::BeginCombo("GPU API", api_in_use.c_str())) {
+            if (ImGui::Selectable("Automatic", automatic)) {
+                wanted.gpu_api = gfx::GpuApi::automatic;
+            }
+            ImGui::SetItemTooltip("The best this system offers, whichever that is.");
+            for (const gfx::GpuApi api : apis) {
+                if (ImGui::Selectable(std::string(gfx::to_string(api)).c_str(), !automatic && api == adapter.api)) {
+                    wanted.gpu_api = api;
+                }
+                ImGui::SetItemTooltip(
+                    "%s",
+                    std::format("Devices it is offered on, the first of which is used:\n{}", devices_of(api)).c_str());
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("The graphics interfaces this renderer can draw through on this machine.\n"
+                              "Choosing another replaces the renderer; the simulation carries on.\n"
+                              "Which exist is decided when the program is built (STF_GPU_APIS).");
+    } else {
+        text("GPU API: {}", gfx::to_string(adapter.api));
+        ImGui::SetItemTooltip("%s", std::format("The one graphics interface this renderer can draw through here\n"
+                                                "(decided when the program is built: STF_GPU_APIS), on:\n{}",
+                                                devices_of(adapter.api))
+                                        .c_str());
+    }
 
     ImGui::SetNextItemWidth(chooser);
     if (ImGui::BeginCombo("Shader arithmetic", shader_math_title(in_use.shader_math))) {
@@ -561,16 +577,21 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
     // --- Interface ----------------------------------------------------------------------------
     ImGui::TableNextColumn();
     ImGui::SeparatorText("Interface");
-    ImGui::SetNextItemWidth(chooser);
-    if (ImGui::BeginCombo("Typeface", std::string(font_title(in_use.typeface)).c_str())) {
-        for (const std::string_view name : font_names()) {
-            if (ImGui::Selectable(std::string(font_title(name)).c_str(), name == in_use.typeface)) {
-                wanted.typeface = std::string(name);
+    if (font_names().size() >= 2) {
+        ImGui::SetNextItemWidth(chooser);
+        if (ImGui::BeginCombo("Typeface", std::string(font_title(in_use.typeface)).c_str())) {
+            for (const std::string_view name : font_names()) {
+                if (ImGui::Selectable(std::string(font_title(name)).c_str(), name == in_use.typeface)) {
+                    wanted.typeface = std::string(name);
+                }
             }
+            ImGui::EndCombo();
         }
-        ImGui::EndCombo();
+        ImGui::SetItemTooltip("Which exist is decided when the program is built (STF_FONTS).");
+    } else {
+        text("Typeface: {}", font_title(in_use.typeface));
+        ImGui::SetItemTooltip("The one typeface this build contains (STF_FONTS).");
     }
-    ImGui::SetItemTooltip("Which exist is decided when the program is built (STF_FONTS).");
 
     ImGui::EndTable();
 

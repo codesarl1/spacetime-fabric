@@ -370,11 +370,13 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                     // Another rendering library, GPU API, arithmetic of the shaders or pacing:
                     // the renderer is replaced between two frames. Nothing of the scene lives
                     // on the GPU, so the new one simply draws the next. A test's request for
-                    // the API in use replaces it by one like it.
+                    // the API in use, or for the next library where there is only one, replaces
+                    // the renderer by one like it.
                     const bool another_library = wanted->renderer != in_use.renderer;
                     const bool replace = another_library || wanted->gpu_api != in_use.gpu_api ||
                                          wanted->shader_math != in_use.shader_math || wanted->vsync != in_use.vsync ||
-                                         (options.renew_renderer && frames_drawn == *options.renew_renderer);
+                                         (options.renew_renderer && frames_drawn == *options.renew_renderer) ||
+                                         (options.switch_renderer && frames_drawn == *options.switch_renderer);
                     if (replace) {
                         gpu_errors += renderer->error_count();
                         renderer.reset(); // lets go of the window before the next one takes it

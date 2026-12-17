@@ -44,7 +44,7 @@ set(_rocks "${CMAKE_CURRENT_SOURCE_DIR}/two_rocks.stf")
 # --- What there is ------------------------------------------------------------------------
 stf_cli_test(says_its_version_and_its_inner_loops
     ARGUMENTS "--version"
-    OUTPUT "^stf ${PROJECT_VERSION}\ninner loops: scalar, eigen[^\n]*\\(in use\\)[^\n]*\nCopyright \\(c\\) 2026 Jaydeep Saravaiya\\. Mozilla Public License 2\\.0: https://mozilla\\.org/MPL/2\\.0/\nWritten with Claude, an AI model by Anthropic\\. Credits and licences: stf credits\n$")
+    OUTPUT "^stf ${PROJECT_VERSION}\ninner loops: (scalar \\(in use\\), eigen|scalar, eigen[^\n]*\\(in use\\))[^\n]*\nCopyright \\(c\\) 2026 Jaydeep Saravaiya\\. Mozilla Public License 2\\.0: https://mozilla\\.org/MPL/2\\.0/\nWritten with Claude, an AI model by Anthropic\\. Credits and licences: stf credits\n$")
 stf_cli_test(gives_its_credits_and_licences
     ARGUMENTS "credits"
     OUTPUT "^# Credits\n.*Claude, an AI model made by Anthropic.*# References\n.*THIRD-PARTY SOFTWARE NOTICES\n.*Eigen 5\\.0\\.1\n.*SPACETIME FABRIC'S OWN LICENCE\n\nMozilla Public License Version 2\\.0")

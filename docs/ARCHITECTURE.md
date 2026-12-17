@@ -406,7 +406,9 @@ camera; it saves the user's view at the start and restores it at the end.
   AddressSanitizer and UBSan on the project's code), `release`. These four build every kernel
   set, and the last two both renderers, so that the tests and the benchmarks cover them all;
   `minimal` is the leanest configuration (no renderer, no SIMD library, no automation), kept
-  buildable and tested.
+  buildable and tested; `lean` is the whole application with one of each alternative (bgfx
+  through the system's own GPU API, one typeface, no SIMD library), and the Preferences panel
+  states a setting the build leaves no choice in rather than offering it.
 - **Debug builds are lightly optimised in the presets** (`STF_OPTIMIZE_DEBUG`: `-O1` on the
   project's own code). Unoptimised, the physics under the sanitizers is forty to several
   hundred times slower than in release (BENCHMARKS.md has the numbers), which would make the

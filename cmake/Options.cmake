@@ -14,7 +14,7 @@ set_property(CACHE STF_CXX_STANDARD PROPERTY STRINGS 23 26)
 set(STF_RENDERERS "dawn" CACHE STRING
     "Rendering libraries to build: a ;-list of 'dawn' and 'bgfx', or 'none' for a headless build")
 set(STF_GPU_APIS "auto" CACHE STRING
-    "Native GPU APIs compiled into the rendering library: 'auto' or a ;-list of metal, d3d12, d3d11, vulkan, opengl, opengles")
+    "Native GPU APIs compiled into the rendering library: 'auto' (all this system has), 'native' (its own alone: Metal, Direct3D 12 or Vulkan) or a ;-list of metal, d3d12, d3d11, vulkan, opengl, opengles")
 option(STF_BUNDLE_SOFTWARE_RENDERER
     "Build a CPU renderer (SwiftShader) into Dawn instead of relying on the OS-provided one" OFF)
 
@@ -97,6 +97,8 @@ endif()
 string(TOLOWER "${STF_GPU_APIS}" _stf_gpu_apis)
 if(_stf_gpu_apis STREQUAL "auto" OR _stf_gpu_apis STREQUAL "")
     set(STF_GPU_API_LIST ${_stf_os_apis})
+elseif(_stf_gpu_apis STREQUAL "native")
+    list(GET _stf_os_apis 0 STF_GPU_API_LIST) # the first of the automatic order: the system's own
 else()
     set(STF_GPU_API_LIST ${_stf_gpu_apis})
     list(REMOVE_DUPLICATES STF_GPU_API_LIST)

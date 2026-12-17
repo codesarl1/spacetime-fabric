@@ -68,6 +68,22 @@
                 "STF_ENABLE_XSIMD": "OFF",
                 "STF_AUTOMATION": "OFF"
             }
+        },
+        {
+            "name": "lean",
+            "displayName": "Lean application (one of everything)",
+            "description": "The whole application, optimised, with one of each alternative: bgfx (the smaller renderer) through the system's own GPU API, one typeface, and no SIMD library (the plain loops, the fastest without one, by default)",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "STF_SIMD": "scalar",
+                "STF_RENDERERS": "bgfx",
+                "STF_GPU_APIS": "native",
+                "STF_FONTS": "plex",
+                "STF_ENABLE_HIGHWAY": "OFF",
+                "STF_ENABLE_XSIMD": "OFF",
+                "STF_C_API_SHARED": "OFF"
+            }
         }
     ],
     "buildPresets": [
@@ -75,7 +91,8 @@
         { "name": "release", "configurePreset": "release" },
         { "name": "headless", "configurePreset": "headless" },
         { "name": "headless-release", "configurePreset": "headless-release" },
-        { "name": "minimal", "configurePreset": "minimal" }
+        { "name": "minimal", "configurePreset": "minimal" },
+        { "name": "lean", "configurePreset": "lean" }
     ],
     "testPresets": [
         {
@@ -100,6 +117,18 @@
             "name": "dev-gpu",
             "displayName": "Renderer tests (need a GPU or CPU adapter)",
             "configurePreset": "dev",
+            "output": { "outputOnFailure": true },
+            "filter": { "include": { "label": "^gpu$" } }
+        },
+        {
+            "name": "lean",
+            "inherits": "base",
+            "configurePreset": "lean"
+        },
+        {
+            "name": "lean-gpu",
+            "displayName": "Renderer tests of the lean build (need a GPU or CPU adapter)",
+            "configurePreset": "lean",
             "output": { "outputOnFailure": true },
             "filter": { "include": { "label": "^gpu$" } }
         },
