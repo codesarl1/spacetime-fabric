@@ -30,6 +30,7 @@ jobs:
   format:
     name: format
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Install clang-format
@@ -48,6 +49,7 @@ jobs:
   headless:
     name: headless / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120 # a test that hangs stops the job, not GitHub's six-hour limit
     strategy:
       fail-fast: false
       matrix:
@@ -87,7 +89,7 @@ jobs:
       - name: Build
         run: cmake --build --preset headless -- -k 0
       - name: Test
-        run: ctest --preset headless
+        run: ctest --preset headless --parallel 4
 
       # Optimised build: also runs the tests tagged [long] (ten simulated years and more).
       - name: Configure (release)
@@ -95,7 +97,7 @@ jobs:
       - name: Build (release)
         run: cmake --build --preset headless-release -- -k 0
       - name: Test (release, including long validation runs)
-        run: ctest --preset headless-release
+        run: ctest --preset headless-release --parallel 4
 
       # The kernel sets timed side by side on this runner's processor (docs/BENCHMARKS.md has
       # the numbers of the development machine only).
@@ -108,13 +110,14 @@ jobs:
       - name: Build (minimal)
         run: cmake --build --preset minimal -- -k 0
       - name: Test (minimal)
-        run: ctest --preset minimal
+        run: ctest --preset minimal --parallel 4
 
   # The application with both of its renderers (Dawn and bgfx: the dev preset builds the two).
   # GPU tests run where the runner offers an adapter.
   application:
     name: application / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120 # a test that hangs stops the job, not GitHub's six-hour limit
     needs: headless
     strategy:
       fail-fast: false
@@ -157,7 +160,7 @@ jobs:
       - name: Build
         run: cmake --build --preset dev -- -k 0
       - name: Test
-        run: ctest --preset dev
+        run: ctest --preset dev --parallel 4
 
       - name: Renderer tests (macOS, Windows)
         if: runner.os != 'Linux'

@@ -82,7 +82,7 @@
             "name": "base",
             "hidden": true,
             "output": { "outputOnFailure": true },
-            "execution": { "noTestsAction": "error" },
+            "execution": { "noTestsAction": "error", "timeout": 600 },
             "filter": { "exclude": { "label": "^gpu$" } }
         },
         {
