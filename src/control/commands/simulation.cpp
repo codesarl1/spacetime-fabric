@@ -17,6 +17,7 @@ module;
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <vector>
 
 module stf.control;
 
@@ -112,6 +113,47 @@ Json simulation_step(Host& host, const Json& arguments) {
         result["why"] = std::format("that is more than {} steps: call again to go on", most);
     }
     return result;
+}
+
+Json history(Host& host, const Json& arguments) {
+    const Simulation& simulation = host.session->simulation();
+    const History& recorded = simulation.history();
+    // Every `every`th sample, and the newest always, so that a long past can be had briefly.
+    const auto every = static_cast<std::size_t>(arguments.value("every", 1));
+    std::vector<std::size_t> samples;
+    for (std::size_t k = 0; k < recorded.size(); k += every) {
+        samples.push_back(k);
+    }
+    if (!recorded.empty() && samples.back() != recorded.size() - 1) {
+        samples.push_back(recorded.size() - 1);
+    }
+    Json times = Json::array();
+    for (const std::size_t k : samples) {
+        times.push_back(recorded.time(k));
+    }
+    Json series = Json::array();
+    std::vector<double> values;
+    for (const Json& asked : arguments.at("series")) {
+        const view::TrailColor quantity = choice_of(trail_colors, asked.at("quantity"));
+        if (quantity == view::TrailColor::body) {
+            refuse("\"body\" is a colour, not a quantity: ask for distance, speed, radial_speed, acceleration, "
+                   "kinetic_energy, potential_energy, orbital_energy, eccentricity or clock_slowing");
+        }
+        const std::size_t body = body_of(simulation, asked.at("body"));
+        const int from = asked.contains("from") ? body_or_barycentre(simulation, asked.at("from")) : view::barycenter;
+        view::quantity_series(recorded, simulation.gm(), quantity, body, from, values);
+        Json picked = Json::array();
+        for (const std::size_t k : samples) {
+            picked.push_back(std::isfinite(values[k]) ? Json(values[k]) : Json(nullptr));
+        }
+        const view::TrailQuantity& about = view::trail_quantity(quantity);
+        series.push_back({{"quantity", word_of(trail_colors, quantity)},
+                          {"body", simulation.bodies()[body].key},
+                          {"from", about.from_a_body ? body_or_barycentre(simulation, from) : Json(nullptr)},
+                          {"unit", about.unit},
+                          {"values", std::move(picked)}});
+    }
+    return {{"time", std::move(times)}, {"series", std::move(series)}};
 }
 
 } // namespace stf::control::detail

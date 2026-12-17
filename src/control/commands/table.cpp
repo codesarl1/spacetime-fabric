@@ -169,6 +169,22 @@ std::vector<Command> make_table() {
                    "backwards":{"type":"boolean","description":"Step back in time; false unless given"}},
                    "additionalProperties":false})",
               changes, simulation_step),
+        entry("history",
+              "Quantities of bodies over the recorded past",
+              "For each series asked for: a quantity of a body, measured from another (or the barycentre), at "
+              "each recorded instant, with the instants (time since the scenario's epoch [s]). What the Graph "
+              "panel plots; any two of them can be plotted against each other. Energies are per kilogram of the "
+              "body, clock_slowing is a fraction; a value that cannot be had (a body measured from itself) is "
+              "null.",
+              R"({"type":"object","properties":{
+                   "series":{"type":"array","minItems":1,"maxItems":32,"items":{"type":"object","properties":{
+                       "quantity":{"type":"string","enum":["distance","speed","radial_speed","acceleration","kinetic_energy","potential_energy","orbital_energy","eccentricity","clock_slowing"]},
+                       "body":)" STF_BODY R"(,
+                       "from":)" STF_BODY_OR_BARYCENTRE R"(},
+                       "required":["quantity","body"],"additionalProperties":false}},
+                   "every":{"type":"integer","minimum":1,"maximum":1000000,"description":"Only every so many recorded instants, and the newest; 1 unless given"}},
+                   "required":["series"],"additionalProperties":false})",
+              reads, history),
         // --- bodies ---
         entry("body_set",
               "Set a body's position, velocity or mass",
@@ -266,7 +282,7 @@ std::vector<Command> make_table() {
                    "show_trails":{"type":"boolean"},
                    "trail_frame":)" STF_BODY_OR_BARYCENTRE R"(,
                    "trail_fade":{"type":"number","minimum":0,"maximum":1},
-                   "trail_color":{"type":"string","enum":["body","distance","speed","radial_speed","acceleration","kinetic_energy","potential_energy","orbital_energy","clock_slowing"],"description":"What the trails are coloured by: each body's own colour, or a quantity at each point of the path. Energies are per kilogram of the body; radial_speed is negative while it comes closer; clock_slowing is a fraction"},
+                   "trail_color":{"type":"string","enum":["body","distance","speed","radial_speed","acceleration","kinetic_energy","potential_energy","orbital_energy","eccentricity","clock_slowing"],"description":"What the trails are coloured by: each body's own colour, or a quantity at each point of the path. Energies are per kilogram of the body; radial_speed is negative while it comes closer; clock_slowing is a fraction"},
                    "trail_measured_from":)" STF_BODY_OR_BARYCENTRE R"(,
                    "trail_colored":{"type":["integer","string"],"description":"Whose trail is coloured by the quantity: a body (its number from 0, or its key), or \"every\""},
                    "line_width":{"type":"number","minimum":1,"maximum":5,"description":"[pixels]"},

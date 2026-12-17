@@ -215,3 +215,51 @@ TEST_CASE("stepping by command stops where two bodies meet, and says so", "[cont
     CHECK(stuck.at("impact").is_null());
     CHECK_THAT(stuck.at("why").get<std::string>(), ContainsSubstring("too long for this system"));
 }
+
+TEST_CASE("the recorded past is had by command, quantity by quantity", "[control][commands]") {
+    Driven driven("sun-earth-moon");
+    driven.call("simulation_step", {{"steps", 50}});
+    const stf::Simulation& simulation = driven.session.simulation();
+    const stf::History& recorded = simulation.history();
+    REQUIRE(recorded.size() >= 2);
+
+    const Json got = driven.call("history", {{"series",
+                                              {{{"quantity", "distance"}, {"body", "moon"}, {"from", "earth"}},
+                                               {{"quantity", "clock_slowing"}, {"body", 1}},
+                                               {{"quantity", "speed"}, {"body", "earth"}, {"from", "earth"}}}}});
+    REQUIRE(got.at("time").size() == recorded.size());
+    CHECK(got["time"][0] == recorded.time(0));
+    CHECK(got["time"].back() == simulation.time());
+    REQUIRE(got.at("series").size() == 3);
+    const Json& distance = got["series"][0];
+    CHECK(distance.at("quantity") == "distance");
+    CHECK(distance.at("body") == "moon");
+    CHECK(distance.at("from") == "earth");
+    CHECK(distance.at("unit") == "m");
+    std::vector<double> expected;
+    stf::view::quantity_series(recorded, simulation.gm(), stf::view::TrailColor::distance, 2, 1, expected);
+    REQUIRE(distance.at("values").size() == expected.size());
+    for (std::size_t k = 0; k < expected.size(); ++k) {
+        CHECK(distance["values"][k] == expected[k]);
+    }
+    // A quantity measured from nothing says so; one of a body from itself is not there.
+    CHECK(got["series"][1].at("from").is_null());
+    CHECK(got["series"][1].at("unit") == "");
+    CHECK(got["series"][1]["values"][0].get<double>() > 0.0);
+    CHECK(got["series"][2]["values"][0].is_null());
+
+    // Every tenth instant, and the newest.
+    const Json brief = driven.call(
+        "history", {{"series", {{{"quantity", "distance"}, {"body", "moon"}, {"from", "earth"}}}}, {"every", 10}});
+    CHECK(brief.at("time").size() == (recorded.size() + 9) / 10 + ((recorded.size() - 1) % 10 != 0 ? 1 : 0));
+    CHECK(brief["time"][1] == recorded.time(10));
+    CHECK(brief["time"].back() == simulation.time());
+    CHECK(brief["series"][0]["values"].back() == expected.back());
+
+    CHECK(driven.fails("history", {{"series", {{{"quantity", "body"}, {"body", "moon"}}}}}).kind ==
+          Failure::Kind::bad_arguments); // a colour, not a quantity
+    CHECK(driven.fails("history", {{"series", {{{"quantity", "distance"}, {"body", "pluto"}}}}}).kind ==
+          Failure::Kind::refused);
+    CHECK(driven.fails("history", {{"series", Json::array()}}).kind == Failure::Kind::bad_arguments);
+    CHECK(driven.fails("history").kind == Failure::Kind::bad_arguments);
+}

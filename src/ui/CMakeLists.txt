@@ -9,11 +9,13 @@ stf_add_library(ui
     MODULES
         ui.cppm
         widgets.cppm
+        plots.cppm
     SOURCES
         about.cpp
         explain.cpp
         fabric_panel.cpp
         fonts.cpp
+        graph_panel.cpp
         panels.cpp
         simulation_panel.cpp
         viewport.cpp

@@ -12,11 +12,13 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 export module stf.view:trails;
 
 import stf.core;
 import stf.gfx;
+import stf.sim;
 import :settings;
 
 // Trails coloured by a quantity: its value at each point of a body's path, and the colour
@@ -30,6 +32,7 @@ struct TrailQuantity {
     std::string_view key;     ///< as programs and the command line name it: "radial_speed"
     std::string_view name;    ///< as the interface lists it: "Speed"
     std::string_view meaning; ///< a sentence on what it shows
+    std::string_view unit;    ///< SI, in plain letters: "m/s^2"; empty for a pure number
     bool from_a_body;         ///< it is measured from a body (or the barycentre); clock slowing is not
     bool two_sided;           ///< it has a sign that matters: read on a scale with zero in the middle
 };
@@ -50,6 +53,11 @@ struct TrailQuantity {
 /// is the first-order relativistic rate of clock_rate_offsets, the body's own field left out.
 [[nodiscard]] double trail_value(TrailColor color, std::span<const double> gm, std::span<const Vec3> position,
                                  std::span<const Vec3> velocity, std::size_t body, int from);
+
+/// The quantity for `body`, measured from `from`, at each sample of `history`, oldest first
+/// (`out` is resized to the number of samples). `gm` are the bodies' GM [m^3/s^2].
+void quantity_series(const History& history, std::span<const double> gm, TrailColor color, std::size_t body, int from,
+                     std::vector<double>& out);
 
 /// A value of the quantity in words, with its unit: "1.02 km/s", "-0.393 MJ/kg".
 [[nodiscard]] std::string describe_trail_value(TrailColor color, double value);

@@ -15,6 +15,8 @@
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_internal.h> // looking at the panels Dear ImGui has laid out
+#include <implot.h>
+#include <implot_internal.h> // and at the plots ImPlot has
 
 #include "workspace_support.hpp"
 #include <algorithm>
@@ -300,5 +302,107 @@ TEST_CASE("the View panel colours the trails by what is chosen", "[ui][gpu][wind
     CHECK(session.trail_legend().shown);
     pick("Colour by", "Body's own colour");
     CHECK_FALSE(session.trail_legend().shown);
+    CHECK(application.renderer->error_count() == 0);
+}
+
+namespace {
+
+// The plot of that id in that panel, as ImPlot last laid it out.
+ImPlotPlot* plot_in(const char* panel_name, const char* id) {
+    ImGuiWindow* window = ImGui::FindWindowByName(panel_name);
+    REQUIRE(window != nullptr);
+    return ImPlot::GetCurrentContext()->Plots.GetByKey(window->GetID(id));
+}
+
+} // namespace
+
+TEST_CASE("the Graph panel plots what is chosen against what is chosen", "[ui][gpu][window]") {
+    Application application;
+    Session session = session_of("sun-earth-moon");
+    REQUIRE(application.workspace.show_panel("graph"));
+    application.frames(session, 30);
+    const Workspace& workspace = application.workspace;
+    const auto pick = [&](const char* chooser, std::string_view entry) {
+        press("Graph", chooser);
+        application.frames(session, 2);
+        press("##Combo_00", entry);
+        application.frames(session, 2);
+    };
+
+    // At first: the Moon's distance from the Earth, against time.
+    CHECK(workspace.graph_across().time);
+    REQUIRE(workspace.graph_series().size() == 1);
+    CHECK(workspace.graph_series()[0].quantity == stf::view::TrailColor::distance);
+    CHECK(workspace.graph_series()[0].body == 2);
+    CHECK(workspace.graph_series()[0].from == 1);
+
+    // Speed against distance; then another series.
+    pick("up0>##what", "Speed");
+    CHECK(workspace.graph_series()[0].quantity == stf::view::TrailColor::speed);
+    pick("x>##what", "Distance");
+    CHECK_FALSE(workspace.graph_across().time);
+    CHECK(workspace.graph_across().quantity == stf::view::TrailColor::distance);
+    pick("x>##body", "Moon");
+    pick("x>##from", "Earth");
+    CHECK(workspace.graph_across().body == 2);
+    CHECK(workspace.graph_across().from == 1);
+    press("Graph", "Add a series");
+    application.frames(session, 2);
+    REQUIRE(workspace.graph_series().size() == 2);
+    pick("up1>##what", "Kinetic energy");
+    CHECK(workspace.graph_series()[1].quantity == stf::view::TrailColor::kinetic_energy);
+    press("Graph", "up0>x");
+    application.frames(session, 2);
+    REQUIRE(workspace.graph_series().size() == 1);
+    CHECK(workspace.graph_series()[0].quantity == stf::view::TrailColor::kinetic_energy);
+    check_laid_out("Graph");
+    CHECK(application.renderer->error_count() == 0);
+}
+
+TEST_CASE("a graph follows its data until zoomed, and again after a double-click", "[ui][gpu][window]") {
+    Application application;
+    Session session = session_of("sun-earth-moon");
+    REQUIRE(application.workspace.show_panel("graph"));
+    application.frames(session, 30);
+    ImPlotPlot* plot = plot_in("Graph", "##graph");
+    REQUIRE(plot != nullptr);
+    const auto range = [&] { return plot->Axes[ImAxis_X1].Range; };
+    // Following: all of the past, which grows.
+    const double days = session.simulation().time() / stf::constants::day;
+    CHECK(std::abs(range().Max - days) < 0.1 * days);
+    application.frames(session, 10);
+    CHECK(range().Max > days);
+
+    // Scrolled over the middle of the plot: zoomed in, and held there as time goes on.
+    ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 middle = plot->PlotRect.GetCenter();
+    io.AddMousePosEvent(middle.x, middle.y);
+    application.frames(session, 2);
+    // Under the mouse, the readout.
+    const ImGuiWindow* readout = ImGui::FindWindowByName("##Tooltip_00");
+    REQUIRE(readout != nullptr);
+    CHECK(readout->Active);
+    const double before = range().Size();
+    io.AddMouseWheelEvent(0.0F, 2.0F);
+    application.frames(session, 2);
+    const ImPlotRange zoomed = range();
+    CHECK(zoomed.Size() < 0.95 * before); // ImPlot zooms by some 8 % a step of the wheel
+    application.frames(session, 10);
+    CHECK(range().Min == zoomed.Min);
+    CHECK(range().Max == zoomed.Max);
+
+    // A double-click: all of it again, and following.
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    application.frames(session, 1);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    application.frames(session, 3);
+    const double now = session.simulation().time() / stf::constants::day;
+    CHECK(std::abs(range().Max - now) < 0.1 * now);
+    application.frames(session, 10);
+    CHECK(range().Max > now);
+    io.AddMousePosEvent(-1000.0F, -1000.0F);
+    application.frames(session, 1);
     CHECK(application.renderer->error_count() == 0);
 }

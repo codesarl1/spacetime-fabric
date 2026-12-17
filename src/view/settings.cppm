@@ -64,6 +64,7 @@ enum class TrailColor {
     kinetic_energy,   ///< v^2/2 relative to it, per kilogram of the body [J/kg]
     potential_energy, ///< -GM/r of that body, or of all the others from the barycentre, per kilogram [J/kg]
     orbital_energy,   ///< the two together: negative while the body is bound to it [J/kg]
+    eccentricity,     ///< of the orbit around it through the body's position and velocity: 0 a circle, 1 a parabola
     clock_slowing,    ///< how much slower than coordinate time the body's clock runs (motion and gravity)
 };
 

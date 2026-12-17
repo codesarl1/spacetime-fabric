@@ -13,6 +13,7 @@ module;
 #include <implot.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -33,6 +34,7 @@ import stf.kernels;
 import stf.scenario;
 import stf.sim;
 import stf.view;
+import :plots;
 import :widgets;
 
 namespace stf::ui {
@@ -118,15 +120,24 @@ std::optional<std::size_t> body_index(int index, std::size_t count) {
                                                                  : std::nullopt;
 }
 
-// A plot of values against time that always shows all of them.
-bool begin_time_plot(const char* id, float height, const char* y_format) {
-    if (!ImPlot::BeginPlot(id, ImVec2(-1.0F, height), ImPlotFlags_NoMouseText | ImPlotFlags_NoBoxSelect)) {
+// A plot of values against time: all of them, unless a person has zoomed in or moved it.
+bool begin_time_plot(const char* id, float height, const char* y_format, PlotView& view) {
+    const ImPlotAxisFlags fit = watch_plot(id, view);
+    if (!ImPlot::BeginPlot(id, ImVec2(-1.0F, height), ImPlotFlags_NoMouseText)) {
         return false;
     }
-    ImPlot::SetupAxes("days", nullptr, ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+    ImPlot::SetupAxes("days", nullptr, fit, fit);
     ImPlot::SetupAxisFormat(ImAxis_Y1, y_format);
     ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
     return true;
+}
+
+std::string describe_days(double days) {
+    return format_duration(days * constants::day);
+}
+
+std::string describe_relative(double value) {
+    return std::isfinite(value) ? std::format("{:.3e}", value) : std::string("-");
 }
 
 } // namespace
@@ -281,7 +292,6 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
     constexpr std::size_t no_body = std::numeric_limits<std::size_t>::max();
     view::orbit_series(history, simulation.gm(), orbiting.value_or(no_body), around.value_or(no_body), simulation.ppn(),
                        relativistic ? 1.0 / constants::c2 : 0.0, orbit_);
-    const int samples = static_cast<int>(conservation_.size());
     const int orbit_samples = static_cast<int>(orbit_.size());
 
     // Side by side where there is room, otherwise one below the other.
@@ -301,10 +311,12 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
                           "of gravity in use. They should not change at all: what is plotted is the error of the\n"
                           "integration, and should stay near 1e-16, the precision of the numbers themselves.\n"
                           "Changing the law of gravity starts the comparison again.");
-    if (begin_time_plot("##conservation", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e")) {
-        ImPlot::PlotLine("energy", conservation_.days.data(), conservation_.energy.data(), samples);
-        ImPlot::PlotLine("momentum", conservation_.days.data(), conservation_.momentum.data(), samples);
-        ImPlot::PlotLine("angular momentum", conservation_.days.data(), conservation_.angular_momentum.data(), samples);
+    if (begin_time_plot("##conservation", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e", conservation_view_)) {
+        const std::array<PlotSeries, 3> series = {
+            {{"energy", conservation_.days, conservation_.energy},
+             {"momentum", conservation_.days, conservation_.momentum},
+             {"angular momentum", conservation_.days, conservation_.angular_momentum}}};
+        plot_series(series, conservation_view_, "after", describe_days, describe_relative);
         ImPlot::EndPlot();
     }
 
@@ -313,8 +325,10 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
     ImGui::TextUnformatted("Barycentre: departure from uniform motion [m]");
     ImGui::SetItemTooltip("The centre of mass of the system moves in a straight line at constant speed.\n"
                           "How far it has strayed from that line is another measure of the integration's error.");
-    if (begin_time_plot("##barycentre", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e")) {
-        ImPlot::PlotLine("barycentre", conservation_.days.data(), conservation_.barycenter.data(), samples);
+    if (begin_time_plot("##barycentre", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e", barycentre_view_)) {
+        const std::array<PlotSeries, 1> series = {{{"barycentre", conservation_.days, conservation_.barycenter}}};
+        plot_series(series, barycentre_view_, "after", describe_days,
+                    [](double metres) { return view::describe_length(metres); });
         ImPlot::EndPlot();
     }
 
@@ -358,11 +372,13 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
     } else {
         ImGui::TextDisabled("Not in a closed orbit: passing by.");
     }
-    if (begin_time_plot("##orbit", tall, "%.3g")) {
-        ImPlot::PlotLine("turn [arcsec]", orbit_.days.data(), orbit_.periapsis_turn.data(), orbit_samples);
+    if (begin_time_plot("##orbit", tall, "%.3g", orbit_view_)) {
+        std::vector<PlotSeries> series = {{"turn [arcsec]", orbit_.days, orbit_.periapsis_turn}};
         if (!orbit_.predicted_turn.empty()) {
-            ImPlot::PlotLine("relativity alone", orbit_.days.data(), orbit_.predicted_turn.data(), orbit_samples);
+            series.push_back({"relativity alone", orbit_.days, orbit_.predicted_turn});
         }
+        plot_series(series, orbit_view_, "after", describe_days,
+                    [](double arcseconds) { return std::format("{:.4g} arcseconds", arcseconds); });
         ImPlot::EndPlot();
     }
     ImGui::EndTable();
@@ -387,14 +403,24 @@ void Workspace::draw_performance_panel(view::Session& session, gfx::Renderer& re
     ImGui::SeparatorText("Frames");
     const double frame_ms = 1000.0 * smoothed_frame_seconds_;
     text("{:.2f} ms per frame, {:.0f} frames per second", frame_ms, frame_ms > 0.0 ? 1000.0 / frame_ms : 0.0);
+    const ImPlotAxisFlags fit = watch_plot("##frame-times", frames_view_);
     if (ImPlot::BeginPlot("##frame-times", ImVec2(-1.0F, 6.0F * line),
-                          ImPlotFlags_NoMouseText | ImPlotFlags_NoBoxSelect | ImPlotFlags_NoLegend)) {
-        ImPlot::SetupAxes(nullptr, "ms", ImPlotAxisFlags_AutoFit | ImPlotAxisFlags_NoTickLabels,
-                          ImPlotAxisFlags_AutoFit);
+                          ImPlotFlags_NoMouseText | ImPlotFlags_NoLegend)) {
+        ImPlot::SetupAxes(nullptr, "ms", fit | ImPlotAxisFlags_NoTickLabels, fit);
         ImPlot::SetupAxisLimitsConstraints(ImAxis_Y1, 0.0, 1.0e6);
-        ImPlotSpec spec;
-        spec.Offset = static_cast<int>(next_frame_time_); // the oldest of a full record
-        ImPlot::PlotLine("frame time", frame_times_.data(), static_cast<int>(frame_times_.size()), 1.0, 0.0, spec);
+        // Oldest first: the record is a ring once full. x counts frames back from the newest.
+        const std::size_t kept = frame_times_.size();
+        plot_scratch_.resize(2 * kept);
+        const std::span<double> ago(plot_scratch_.data(), kept);
+        const std::span<double> ms(plot_scratch_.data() + kept, kept);
+        for (std::size_t i = 0; i < kept; ++i) {
+            ago[i] = -static_cast<double>(kept - 1 - i);
+            ms[i] = static_cast<double>(frame_times_[(next_frame_time_ + i) % kept]);
+        }
+        const std::array<PlotSeries, 1> series = {{{"frame time", ago, ms}}};
+        plot_series(
+            series, frames_view_, "frames ago:", [](double frames) { return std::format("{:.0f}", -frames); },
+            [](double milliseconds) { return std::format("{:.2f} ms", milliseconds); });
         ImPlot::EndPlot();
     }
 

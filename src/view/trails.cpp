@@ -18,34 +18,41 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 module stf.view;
 
 import stf.core;
+import stf.dynamics;
 import stf.gfx;
+import stf.sim;
 
 namespace stf::view {
 
 namespace {
 
-constexpr std::array<TrailQuantity, 9> quantities = {{
-    {TrailColor::body, "body", "Body's own colour", "Each trail in the colour of its body.", false, false},
-    {TrailColor::distance, "distance", "Distance", "How far the body is: nearest and farthest points of an orbit.",
+constexpr std::array<TrailQuantity, 10> quantities = {{
+    {TrailColor::body, "body", "Body's own colour", "Each trail in the colour of its body.", "", false, false},
+    {TrailColor::distance, "distance", "Distance", "How far the body is: nearest and farthest points of an orbit.", "m",
      true, false},
-    {TrailColor::speed, "speed", "Speed", "How fast it moves: fastest where it is nearest (Kepler's second law).", true,
-     false},
+    {TrailColor::speed, "speed", "Speed", "How fast it moves: fastest where it is nearest (Kepler's second law).",
+     "m/s", true, false},
     {TrailColor::radial_speed, "radial_speed", "Speed towards or away",
-     "How fast it comes closer (blue) or goes away (red): which half of an orbit falls in.", true, true},
+     "How fast it comes closer (blue) or goes away (red): which half of an orbit falls in.", "m/s", true, true},
     {TrailColor::acceleration, "acceleration", "Acceleration",
-     "How hard gravity pulls it, compared with what it is measured from.", true, false},
+     "How hard gravity pulls it, compared with what it is measured from.", "m/s^2", true, false},
     {TrailColor::kinetic_energy, "kinetic_energy", "Kinetic energy",
-     "Energy of motion, v\u00b2/2, per kilogram of the body.", true, false},
+     "Energy of motion, v\u00b2/2, per kilogram of the body.", "J/kg", true, false},
     {TrailColor::potential_energy, "potential_energy", "Potential energy",
-     "-GM/r per kilogram: of the one body, or of all the others when measured from the barycentre.", true, false},
+     "-GM/r per kilogram: of the one body, or of all the others when measured from the barycentre.", "J/kg", true,
+     false},
     {TrailColor::orbital_energy, "orbital_energy", "Orbital energy",
-     "Kinetic plus potential, per kilogram: below zero, the body is bound and cannot leave.", true, false},
+     "Kinetic plus potential, per kilogram: below zero, the body is bound and cannot leave.", "J/kg", true, false},
+    {TrailColor::eccentricity, "eccentricity", "Eccentricity",
+     "Of the orbit around what it is measured from, as if the two were alone: 0 a circle, 1 the edge of escape.", "",
+     true, false},
     {TrailColor::clock_slowing, "clock_slowing", "Clock slowing",
-     "How much slower its clock runs, from its speed and from the gravity of the others.", false, false},
+     "How much slower its clock runs, from its speed and from the gravity of the others.", "", false, false},
 }};
 
 bool is_body(int index, std::size_t count) {
@@ -160,11 +167,38 @@ double trail_value(TrailColor color, std::span<const double> gm, std::span<const
     case TrailColor::orbital_energy:
         // Of the orbit of the two around each other: both masses pull (GM of the pair).
         return from_body ? kinetic - (gm[other] + gm[body]) / r : kinetic + potential();
+    case TrailColor::eccentricity: {
+        // Around a body, the two alone; around the barycentre, the whole system's GM.
+        double mu = 0.0;
+        if (from_body) {
+            mu = gm[other] + gm[body];
+        } else {
+            for (std::size_t j = 0; j < count; ++j) {
+                mu += gm[j];
+            }
+        }
+        return mu > 0.0 && r > 0.0 ? eccentricity_vector(mu, {.position = d, .velocity = u}).norm() : none;
+    }
     case TrailColor::body:
     case TrailColor::clock_slowing:
         break;
     }
     return none;
+}
+
+void quantity_series(const History& history, std::span<const double> gm, TrailColor color, std::size_t body, int from,
+                     std::vector<double>& out) {
+    const std::size_t count = std::min(history.body_count(), gm.size());
+    out.resize(history.size());
+    std::vector<Vec3> position(count);
+    std::vector<Vec3> velocity(count);
+    for (std::size_t k = 0; k < history.size(); ++k) {
+        for (std::size_t j = 0; j < count; ++j) {
+            position[j] = history.position(k, j);
+            velocity[j] = history.velocity(k, j);
+        }
+        out[k] = trail_value(color, gm.first(count), position, velocity, body, from);
+    }
 }
 
 std::string describe_trail_value(TrailColor color, double value) {
@@ -188,6 +222,8 @@ std::string describe_trail_value(TrailColor color, double value) {
         return scaled(value, "J/kg", "mJ/kg", "kJ/kg");
     case TrailColor::clock_slowing:
         return std::format("{} a day", scaled(value * constants::day * 1.0e3, "ms", "\u00b5s", "s"));
+    case TrailColor::eccentricity:
+        return std::format("{:.4f}", value);
     case TrailColor::body:
         break;
     }

@@ -85,7 +85,8 @@ constexpr std::string_view usage_text =
     "                     it would be without body c\n"
     "  --trail-color <what>[,<from>[,<body>]]  Colour the trails by a quantity: distance,\n"
     "                     speed, radial_speed, acceleration, kinetic_energy, potential_energy,\n"
-    "                     orbital_energy or clock_slowing (or body, their own colours);\n"
+    "                     orbital_energy, eccentricity or clock_slowing (or body, their own\n"
+    "                     colours);\n"
     "                     measured from the body <from> (or barycentre), and only <body>'s\n"
     "                     trail if given. distance,earth,moon colours the Moon's orbit by\n"
     "                     its distance from the Earth\n"
@@ -389,7 +390,8 @@ std::expected<Options, std::string> parse_arguments(int argc, char** argv) {
                 stf::view::trail_quantity(parts[0]) == nullptr) {
                 return std::unexpected(std::format(
                     "--trail-color needs a quantity (distance, speed, radial_speed, acceleration, kinetic_energy, "
-                    "potential_energy, orbital_energy, clock_slowing or body), then the body it is measured from "
+                    "potential_energy, orbital_energy, eccentricity, clock_slowing or body), then the body it is "
+                    "measured from "
                     "and the body whose trail, got '{}'",
                     value));
             }

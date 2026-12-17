@@ -30,6 +30,7 @@ import stf.gfx;
 import stf.scenario;
 import stf.sim;
 import stf.view;
+import :plots;
 import :widgets;
 
 namespace stf::ui {
@@ -170,11 +171,15 @@ void Workspace::draw_section_panel(view::Session& session) {
         tick_labels.push_back(words.c_str());
     }
 
-    if (ImPlot::BeginPlot("##profile", size, ImPlotFlags_NoMouseText | ImPlotFlags_NoBoxSelect | ImPlotFlags_NoMenus)) {
+    watch_plot("##profile", profile_view_);
+    if (ImPlot::BeginPlot("##profile", size, ImPlotFlags_NoMouseText | ImPlotFlags_NoMenus)) {
         ImPlot::SetupAxes(across.c_str(), "a clock loses", ImPlotAxisFlags_NoHighlight, ImPlotAxisFlags_NoHighlight);
-        // All of the cut, always: it changes as the bodies move.
-        ImPlot::SetupAxisLimits(ImAxis_X1, from / unit.metres, to / unit.metres, ImPlotCond_Always);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -(deepest + 0.06 * range), -highest + 0.2 * range, ImPlotCond_Always);
+        // All of the cut, as it changes with the bodies moving, unless a person has zoomed in
+        // or moved it.
+        if (profile_view_.following) {
+            ImPlot::SetupAxisLimits(ImAxis_X1, from / unit.metres, to / unit.metres, ImPlotCond_Always);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, -(deepest + 0.06 * range), -highest + 0.2 * range, ImPlotCond_Always);
+        }
         ImPlot::SetupAxisTicks(ImAxis_Y1, tick_places.data(), static_cast<int>(tick_places.size()), tick_labels.data());
         ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
 
@@ -213,6 +218,7 @@ void Workspace::draw_section_panel(view::Session& session) {
             }
         }
 
+        held_note(profile_view_);
         // Under the mouse: the sheet at that place, taken apart into what each body adds.
         if (ImPlot::IsPlotHovered()) {
             const double along = std::clamp(ImPlot::GetPlotMousePos().x * unit.metres, from, to);
@@ -243,6 +249,7 @@ void Workspace::draw_section_panel(view::Session& session) {
                     ImGui::TextDisabled("and %d smaller", static_cast<int>(reading.shares.size() - listed));
                 }
                 ImGui::TextDisabled("+ lowers the sheet, - raises it");
+                ImGui::TextDisabled("scroll: zoom  drag: move  right-drag: a box  double-click: all");
                 ImGui::EndTooltip();
             }
         }

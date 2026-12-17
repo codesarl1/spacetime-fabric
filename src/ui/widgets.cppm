@@ -41,6 +41,7 @@ constexpr const char* section_title = "Cross-section";
 constexpr const char* guide_title = "Guide";
 constexpr const char* what_if_title = "What if";
 constexpr const char* preferences_title = "Preferences";
+constexpr const char* graph_title = "Graph";
 constexpr const char* about_title = "About Spacetime Fabric"; // a window of its own, not docked
 
 // Defined in fonts.cpp. The heavier cut of the typeface in use, for headings (the typeface

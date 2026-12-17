@@ -31,6 +31,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
             stf::dynamics
             stf::core
             stf::imgui
+            stf::implot
             glfw)
     target_compile_definitions(stf_ui_${_renderer}_tests PRIVATE STF_TEST_RENDERER="${_renderer}")
 endforeach()

@@ -89,6 +89,7 @@ void Workspace::draw(view::Session& session, gfx::Renderer& renderer, const Fram
         ImGui::DockBuilderDockWindow(performance_title, below);
         ImGui::DockBuilderDockWindow(section_title, below);
         ImGui::DockBuilderDockWindow(bodies_title, below);
+        ImGui::DockBuilderDockWindow(graph_title, below);
         ImGui::DockBuilderDockWindow(diagnostics_title, below);
         ImGui::DockBuilderFinish(dockspace);
         // In a fresh arrangement the tabs in front are the ones used most, unless others
@@ -108,6 +109,9 @@ void Workspace::draw(view::Session& session, gfx::Renderer& renderer, const Fram
     }
     if (show_what_if_) {
         draw_what_if_panel(session);
+    }
+    if (show_graph_) {
+        draw_graph_panel(session);
     }
     if (show_physics_) {
         draw_physics_panel(session);
@@ -219,9 +223,9 @@ bool Workspace::draw_kept_scenarios(view::Session& session, bool in_menu) {
 }
 
 std::span<const std::string_view> Workspace::panel_names() noexcept {
-    static constexpr std::array<std::string_view, 11> names = {
-        simulation_title,  physics_title, view_title,  fabric_title,  diagnostics_title, bodies_title,
-        performance_title, section_title, guide_title, what_if_title, preferences_title};
+    static constexpr std::array<std::string_view, 12> names = {
+        simulation_title, physics_title,     view_title,    fabric_title, diagnostics_title, graph_title,
+        bodies_title,     performance_title, section_title, guide_title,  what_if_title,     preferences_title};
     return names;
 }
 
@@ -235,7 +239,8 @@ bool Workspace::* Workspace::panel_flag(std::string_view name, const char** titl
         const char* title;
         bool Workspace::* shown;
     };
-    static constexpr std::array<Panel, 11> panels = {{{simulation_title, &Workspace::show_simulation_},
+    static constexpr std::array<Panel, 12> panels = {{{simulation_title, &Workspace::show_simulation_},
+                                                      {graph_title, &Workspace::show_graph_},
                                                       {preferences_title, &Workspace::show_preferences_},
                                                       {section_title, &Workspace::show_section_},
                                                       {guide_title, &Workspace::show_guide_},
@@ -339,6 +344,7 @@ void Workspace::draw_menu_bar(view::Session& session, gfx::Renderer& renderer, c
         ImGui::MenuItem(view_title, nullptr, &show_view_);
         ImGui::MenuItem(fabric_title, nullptr, &show_fabric_);
         ImGui::MenuItem(diagnostics_title, nullptr, &show_diagnostics_);
+        ImGui::MenuItem(graph_title, nullptr, &show_graph_);
         ImGui::MenuItem(bodies_title, nullptr, &show_bodies_);
         ImGui::MenuItem(performance_title, nullptr, &show_performance_);
         ImGui::MenuItem(section_title, nullptr, &show_section_);
@@ -352,6 +358,7 @@ void Workspace::draw_menu_bar(view::Session& session, gfx::Renderer& renderer, c
             show_view_ = true;
             show_fabric_ = true;
             show_diagnostics_ = true;
+            show_graph_ = true;
             show_bodies_ = true;
             show_performance_ = true;
             show_section_ = true;

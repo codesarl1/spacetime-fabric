@@ -24,6 +24,8 @@ module;
 
 export module stf.ui;
 
+export import :plots; // (its names are not exported: the workspace keeps how its graphs are looked at)
+
 import stf.gfx;
 import stf.scenario;
 import stf.view;
@@ -128,6 +130,19 @@ public:
     /// if there is no such panel.
     [[nodiscard]] std::optional<bool> panel_open(std::string_view name) const;
 
+    /// One axis of the Graph panel, or one series on it: time, or a quantity of a body measured
+    /// from another (or the barycentre).
+    struct GraphAxis {
+        bool time = true;
+        view::TrailColor quantity = view::TrailColor::distance;
+        int body = 0;
+        int from = view::barycenter;
+    };
+
+    /// What the Graph panel plots: across, and up (one series each).
+    [[nodiscard]] const GraphAxis& graph_across() const noexcept { return graph_x_; }
+    [[nodiscard]] std::span<const GraphAxis> graph_series() const noexcept { return graph_y_; }
+
 private:
     // The flag that says whether the panel with that name is open; null if there is none.
     [[nodiscard]] static bool Workspace::* panel_flag(std::string_view name, const char** title = nullptr);
@@ -144,6 +159,7 @@ private:
     void draw_section_panel(view::Session& session);
     void draw_guide_panel(view::Session& session);
     void draw_what_if_panel(view::Session& session);
+    void draw_graph_panel(view::Session& session);
     void draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo& info);
     void draw_about_window();
     // The preferences in use: those of `info`, with the names it leaves empty, or that are
@@ -172,6 +188,7 @@ private:
     bool show_guide_ = true;
     bool show_what_if_ = true;
     bool show_preferences_ = true;
+    bool show_graph_ = true;
     bool show_demo_ = false;
     bool show_about_ = false;
     bool owns_plot_context_ = false;
@@ -208,8 +225,19 @@ private:
     std::vector<float> frame_times_;
     std::size_t next_frame_time_ = 0;
 
+    // How each graph is looked at: following its data, or held where it was zoomed or moved.
+    PlotView conservation_view_, barycentre_view_, orbit_view_, frames_view_, profile_view_, graph_view_;
     // What the diagnostics plot, worked out again every frame; kept to reuse the memory.
     view::ConservationSeries conservation_;
+    // The Graph panel: what it plots against what, for which system, and the numbers.
+    GraphAxis graph_x_;
+    std::vector<GraphAxis> graph_y_;
+    std::string graph_for_;
+    std::size_t graph_bodies_ = 0;
+    bool graph_logarithmic_ = false;
+    std::vector<double> graph_xs_;
+    std::vector<std::vector<double>> graph_ys_;
+    std::vector<std::string> graph_labels_;
     view::OrbitSeries orbit_;
     std::vector<double> plot_scratch_;
 

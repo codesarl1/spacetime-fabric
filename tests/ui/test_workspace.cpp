@@ -51,7 +51,7 @@ using namespace stf::testing::panels;
 TEST_CASE("the workspace knows its panels by name", "[ui][gpu][window]") {
     Application application;
     const auto names = Workspace::panel_names();
-    REQUIRE(names.size() == 11);
+    REQUIRE(names.size() == 12);
     for (const std::string_view name : names) {
         CAPTURE(name);
         CHECK(application.workspace.show_panel(name));
@@ -59,6 +59,7 @@ TEST_CASE("the workspace knows its panels by name", "[ui][gpu][window]") {
     }
     CHECK(std::ranges::count(names, std::string_view("What if")) == 1);
     CHECK(std::ranges::count(names, std::string_view("Guide")) == 1);
+    CHECK(std::ranges::count(names, std::string_view("Graph")) == 1);
     CHECK(application.workspace.show_panel("diagnostics")); // letter case does not matter
     CHECK(application.workspace.show_panel("BODIES"));
     CHECK(application.workspace.show_panel("cross-section"));

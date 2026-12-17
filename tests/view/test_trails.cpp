@@ -238,3 +238,34 @@ TEST_CASE("a trail coloured by a quantity is drawn on its scale", "[view][trails
         CHECK_FALSE(composer.trail_legend().shown);
     }
 }
+
+TEST_CASE("the eccentricity is that of the orbit through the body's position and velocity", "[view][trails]") {
+    Circular orbit;
+    CHECK_THAT(orbit.of(TrailColor::eccentricity, 0), WithinAbs(0.0, 1e-12));
+    // At periapsis of an ellipse of eccentricity e, v^2 = GM (1 + e) / r.
+    for (const double e : {0.0549, 0.5, 0.95}) {
+        orbit.velocity[1] = Vec3(0.0, std::sqrt(gm_earth * (1.0 + e) / r), 0.0);
+        CHECK_THAT(orbit.of(TrailColor::eccentricity, 0), WithinAbs(e, 1e-12));
+        CHECK_THAT(orbit.of(TrailColor::eccentricity, stf::view::barycenter), WithinAbs(e, 1e-12));
+    }
+    CHECK(stf::view::describe_trail_value(TrailColor::eccentricity, 0.0549) == "0.0549");
+}
+
+TEST_CASE("a quantity is had at every recorded instant", "[view][trails]") {
+    stf::Simulation simulation(*stf::make_scenario("sun-earth-moon"));
+    simulation.configure_history(4096, 1);
+    for (int i = 0; i < 100; ++i) {
+        simulation.step();
+    }
+    const stf::History& history = simulation.history();
+    std::vector<double> values{1.0, 2.0}; // replaced, whatever was there
+    stf::view::quantity_series(history, simulation.gm(), TrailColor::distance, 2, 1, values);
+    REQUIRE(values.size() == history.size());
+    for (const std::size_t k : {std::size_t{0}, history.size() / 2, history.size() - 1}) {
+        CHECK(values[k] == (history.position(k, 2) - history.position(k, 1)).norm());
+    }
+    // The newest is the simulation as it is.
+    CHECK(values.back() == (simulation.state().position[2] - simulation.state().position[1]).norm());
+    stf::view::quantity_series(history, simulation.gm(), TrailColor::distance, 1, 1, values);
+    CHECK(std::isnan(values.front()));
+}

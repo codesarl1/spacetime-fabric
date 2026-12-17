@@ -119,7 +119,7 @@ inline constexpr std::array<Word<DepthTransform>, 2> transforms = {
     {{DepthTransform::logarithmic, "logarithmic"}, {DepthTransform::linear, "linear"}}};
 inline constexpr std::array<Word<view::LatticeColor>, 2> lattice_colors = {
     {{view::LatticeColor::curvature, "curvature"}, {view::LatticeColor::clock_slowing, "slowing"}}};
-inline constexpr std::array<Word<view::TrailColor>, 9> trail_colors = {
+inline constexpr std::array<Word<view::TrailColor>, 10> trail_colors = {
     {{view::TrailColor::body, "body"},
      {view::TrailColor::distance, "distance"},
      {view::TrailColor::speed, "speed"},
@@ -128,6 +128,7 @@ inline constexpr std::array<Word<view::TrailColor>, 9> trail_colors = {
      {view::TrailColor::kinetic_energy, "kinetic_energy"},
      {view::TrailColor::potential_energy, "potential_energy"},
      {view::TrailColor::orbital_energy, "orbital_energy"},
+     {view::TrailColor::eccentricity, "eccentricity"},
      {view::TrailColor::clock_slowing, "clock_slowing"}}};
 inline constexpr std::array<Word<view::Outlook>, 4> outlooks = {{{view::Outlook::oblique, "oblique"},
                                                                  {view::Outlook::above, "above"},
@@ -172,6 +173,7 @@ Json scenario_revert(Host& host, const Json&);
 Json state(Host& host, const Json&);
 Json simulation_set(Host& host, const Json& arguments);
 Json simulation_step(Host& host, const Json& arguments);
+Json history(Host& host, const Json& arguments);
 
 // bodies.cpp
 Json body_set(Host& host, const Json& arguments);

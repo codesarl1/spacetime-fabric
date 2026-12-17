@@ -110,6 +110,7 @@ altered.
 | View | which body the camera follows and how far beside it the view has been moved, perspective or not, sizes of bodies and markers, trails, and what they are coloured by |
 | Fabric | sheet, shells, lattice or none of them; for the sheet its field, plane, scale and drawing (with or without the flat grid to compare it with), for the shells their field, how many, whether they are cut open, and the slowing each stands for, for the lattice its field, the strength of its pull, what its lines are bright by; and the legend of either in numbers |
 | Diagnostics | plots against time: the conserved quantities, the barycentre, and the turning of an orbit's periapsis beside what relativity alone predicts |
+| Graph | any quantity of a body (distance, speed, energies, eccentricity, clock slowing and the rest, measured from any body) against time or against another, over the recorded past; several at once |
 | Bodies | each body's GM, mass, radius, distance, speed, and how slow its clock runs; click one to follow it |
 | Performance | frame times, the cost of the physics, and what calculates and draws: the kernels, the rendering library, its GPU API and the shaders' arithmetic |
 | Preferences | the choice among what the program is built with: the rendering library and its GPU API, how exactly the shaders compute (exact, exact geometry, fast), whether pictures wait for the display, the kernels, the typeface. Remembered between runs (also *File → Preferences...*) |
@@ -129,6 +130,7 @@ quantity of the body when it was there, read on a colour scale beside the scale 
 | Kinetic energy | v²/2 per kilogram of the body |
 | Potential energy | −GM/r per kilogram: of the one body, or of all the others when measured from the barycentre |
 | Orbital energy | the two together: below zero the body is bound and cannot leave |
+| Eccentricity | of the orbit around what it is measured from, as if the two were alone: 0 a circle, towards 1 ever longer, 1 and more no orbit at all |
 | Clock slowing | how much slower the body's clock runs, from its speed and the gravity of the others, in time lost a day |
 
 Energies are per kilogram: multiplied by the body's mass they are in joules. They are not
@@ -142,6 +144,12 @@ where in each month it comes nearest. The same from the command line:
 ```sh
 spacetime_fabric --scenario sun-earth-moon --focus earth --trail-color distance,earth,moon
 ```
+
+**Every graph** (Diagnostics, Graph, Cross-section, the frame times) reads off its values under
+the mouse. It follows its data until zoomed or moved: scroll to zoom (over an axis, that axis
+alone), drag to move, drag a box with the right button to zoom to it, and double-click to see
+all of it and follow it again. A click on a name in a graph's legend hides that series, and
+another shows it again.
 
 Something to try: *Earth and Moon* at a year per second with the Diagnostics panel open. With
 general relativity the periapsis of the Moon's orbit turns at the predicted 0.06 arcseconds

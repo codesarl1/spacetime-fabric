@@ -69,17 +69,17 @@ TEST_CASE("every command says what it is and what it takes", "[control][commands
         // One that writes files changes something.
         CHECK((command.changes || !command.writes_files));
     }
-    for (const std::string_view expected : {"scenarios_list",   "scenario_load",  "scenario_text",
-                                            "scenario_save",    "scenario_keep",  "scenario_restart",
-                                            "scenario_revert",  "state",          "simulation_set",
-                                            "simulation_step",  "body_set",       "body_change",
-                                            "body_templates",   "body_add",       "body_remove",
-                                            "forecast",         "field_at",       "view_get",
-                                            "view_set",         "view_look_from", "view_frame_all",
-                                            "picture_describe", "picture_save",   "panel_list",
-                                            "panel_show",       "panel_hide",     "quit",
-                                            "guide_steps",      "guide_go",       "guide_leave",
-                                            "preferences_get",  "preferences_set"}) {
+    for (const std::string_view expected : {"scenarios_list",   "scenario_load",   "scenario_text",
+                                            "scenario_save",    "scenario_keep",   "scenario_restart",
+                                            "scenario_revert",  "state",           "simulation_set",
+                                            "simulation_step",  "body_set",        "body_change",
+                                            "body_templates",   "body_add",        "body_remove",
+                                            "forecast",         "field_at",        "view_get",
+                                            "view_set",         "view_look_from",  "view_frame_all",
+                                            "picture_describe", "picture_save",    "panel_list",
+                                            "panel_show",       "panel_hide",      "quit",
+                                            "guide_steps",      "guide_go",        "guide_leave",
+                                            "preferences_get",  "preferences_set", "history"}) {
         CAPTURE(expected);
         CHECK(names.contains(expected));
     }
