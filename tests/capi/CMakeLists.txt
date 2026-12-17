@@ -47,6 +47,12 @@ if(TARGET stf_c_shared)
     set_tests_properties(capi.a_program_in_c_uses_the_shared_library PROPERTIES
         LABELS capi
         PASS_REGULAR_EXPRESSION "^0 failure\\(s\\)\n$")
+    if(WIN32)
+        # Windows looks for a program's DLLs beside it and on the search path; the library is
+        # built in another directory. (Without it, Windows shows a dialog and the test waits.)
+        set_tests_properties(capi.a_program_in_c_uses_the_shared_library PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:stf_c_shared>")
+    endif()
 
     # What the shared library shows of itself is the interface and nothing of the engine
     # behind it. (Where the linker is told so: see src/capi/CMakeLists.txt.)

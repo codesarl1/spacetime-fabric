@@ -213,7 +213,7 @@ Json picture_save(Host& host, const Json& arguments) {
         if (!saved) {
             refuse(saved.error());
         }
-        return {{"file", file.string()}, {"of", "window"}, {"width", saved->width}, {"height", saved->height}};
+        return {{"file", file.generic_string()}, {"of", "window"}, {"width", saved->width}, {"height", saved->height}};
     }
     const std::uint32_t width = arguments.value("width", host.width);
     const std::uint32_t height = arguments.value("height", host.height);
@@ -221,7 +221,7 @@ Json picture_save(Host& host, const Json& arguments) {
     if (!saved) {
         refuse(saved.error());
     }
-    return {{"file", file.string()}, {"of", "scene"}, {"width", width}, {"height", height}};
+    return {{"file", file.generic_string()}, {"of", "scene"}, {"width", width}, {"height", height}};
 }
 
 Json panel_list(Host& host, const Json&) {

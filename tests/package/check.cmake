@@ -121,6 +121,11 @@ expect("The C example" "^Earth and Moon, in steps of 3600 s\n")
 expect("The C example" "\n 28 +4046[0-9][0-9]\\.[0-9]+ +[-+][0-9.]+\nthe energy changed by -?[0-9.]+e-1[5-9] of its size\n$")
 set(_static "${output}")
 if(SHARED)
+    if(CMAKE_HOST_WIN32)
+        # A program finds its DLLs beside it or on the search path: there the library is
+        # installed in bin, as programs that use it are told to do.
+        set(ENV{PATH} "${_prefix}/bin;$ENV{PATH}")
+    endif()
     run("The C example with the shared library" "${WORK}/build/moon_shared")
     if(NOT output STREQUAL _static)
         message(FATAL_ERROR "The shared library gives other numbers than the static one.\n--- static:\n${_static}--- shared:\n${output}")

@@ -53,6 +53,8 @@ to 10⁹ either way, and a program may also ask for less than a second a second.
 
 Everything is in SI units: metres, seconds, metres per second, and a mass as GM in m³/s².
 A body is named by its number in the list of bodies (from 0) or by its key (`"earth"`).
+File names in answers are written with forward slashes on every system, Windows included
+(which accepts them).
 
 ## 2. `stf serve`: through a pipe
 

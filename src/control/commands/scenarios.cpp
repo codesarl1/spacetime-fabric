@@ -43,17 +43,20 @@ Json scenarios_list(Host& host, const Json&) {
     Json kept = Json::array();
     if (!host.scenario_directory.empty()) {
         for (const view::KeptScenario& one : view::kept_scenarios(host.scenario_directory)) {
-            Json entry = {
-                {"key", one.key}, {"name", one.name}, {"description", one.description}, {"file", one.file.string()}};
+            Json entry = {{"key", one.key},
+                          {"name", one.name},
+                          {"description", one.description},
+                          {"file", one.file.generic_string()}};
             if (!one.error.empty()) {
                 entry["error"] = one.error;
             }
             kept.push_back(std::move(entry));
         }
     }
-    return {{"built_in", std::move(built_in)},
-            {"kept", std::move(kept)},
-            {"kept_in", host.scenario_directory.empty() ? Json(nullptr) : Json(host.scenario_directory.string())}};
+    return {
+        {"built_in", std::move(built_in)},
+        {"kept", std::move(kept)},
+        {"kept_in", host.scenario_directory.empty() ? Json(nullptr) : Json(host.scenario_directory.generic_string())}};
 }
 
 Json scenario_load(Host& host, const Json& arguments) {
@@ -98,7 +101,7 @@ Json scenario_save(Host& host, const Json& arguments) {
     if (!written) {
         refuse(written.error());
     }
-    return {{"file", file.string()}};
+    return {{"file", file.generic_string()}};
 }
 
 Json scenario_keep(Host& host, const Json& arguments) {
@@ -118,7 +121,7 @@ Json scenario_keep(Host& host, const Json& arguments) {
     if (!kept) {
         refuse(kept.error());
     }
-    return {{"file", kept->string()}, {"key", kept->stem().string()}};
+    return {{"file", kept->generic_string()}, {"key", kept->stem().string()}};
 }
 
 Json scenario_restart(Host& host, const Json&) {
