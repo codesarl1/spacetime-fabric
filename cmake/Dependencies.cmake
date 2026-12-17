@@ -155,10 +155,17 @@ if(STF_ENABLE_HIGHWAY)
     set(HWY_ENABLE_EXAMPLES OFF CACHE INTERNAL "")
     set(HWY_ENABLE_CONTRIB OFF CACHE INTERNAL "")
     set(HWY_ENABLE_INSTALL OFF CACHE INTERNAL "")
+    # Highway asks whether atomics need a library by compiling a test as C++11, which
+    # Microsoft's standard library refuses; on Windows they never need one.
+    if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" OR MSVC)
+        set(ATOMICS_LOCK_FREE_INSTRUCTIONS TRUE CACHE INTERNAL "")
+    endif()
     block()
         set(CMAKE_POLICY_DEFAULT_CMP0077 NEW) # let the plain variable below override option()
         set(BUILD_SHARED_LIBS OFF)
-        set(CMAKE_WARN_DEPRECATED OFF) # its build file asks for an old CMake policy; not ours to fix
+        if(NOT POLICY CMP0218) # (newer CMake ignores this variable)
+            set(CMAKE_WARN_DEPRECATED OFF) # its build file asks for an old CMake policy; not ours to fix
+        endif()
         add_subdirectory("${highway_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_deps/highway" EXCLUDE_FROM_ALL SYSTEM)
     endblock()
 endif()

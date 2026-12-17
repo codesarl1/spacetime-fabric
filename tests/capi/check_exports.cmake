@@ -6,7 +6,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Run as a script: fails unless the dynamic symbols that LIBRARY defines are exactly the
-# functions that HEADER declares with STF_API.
+# functions that HEADER declares with STF_API (and the standard library's type information,
+# which is not ours to hide).
 #
 #   cmake -DLIBRARY=<file> -DNM=<nm> -DHEADER=<stf.h> -P check_exports.cmake
 if(APPLE OR CMAKE_HOST_APPLE)
@@ -27,6 +28,12 @@ foreach(_line IN LISTS _lines)
     string(REGEX MATCH "[^ \t]+$" _symbol "${_line}")
     string(REGEX REPLACE "^_" "" _symbol "${_symbol}")
     string(REGEX REPLACE "@.*$" "" _symbol "${_symbol}") # a version, with GNU ld
+    # The type information of a standard-library class (typeinfo, its name, its vtable), which
+    # some standard libraries leave to each library that uses the class. It must stay visible
+    # for exceptions of that type to be recognised across libraries, and is not part of ours.
+    if(_symbol MATCHES "^_?ZT[ISV](NSt[0-9]*__[0-9a-z]+|St)[0-9]")
+        continue()
+    endif()
     if(_symbol)
         list(APPEND _exported "${_symbol}")
     endif()

@@ -310,7 +310,9 @@ if("bgfx" IN_LIST STF_RENDERER_LIST)
 
     block()
         set(CMAKE_POLICY_DEFAULT_CMP0077 NEW) # let the plain variables below override option()
-        set(CMAKE_WARN_DEPRECATED OFF)        # bgfx.cmake's own choice of policies, not ours
+        if(NOT POLICY CMP0218) # (newer CMake ignores this variable)
+            set(CMAKE_WARN_DEPRECATED OFF)    # bgfx.cmake's own choice of policies, not ours
+        endif()
         set(BUILD_SHARED_LIBS OFF)
         set(BX_DIR "${bx_SOURCE_DIR}")        # the sources fetched above; no download of its own
         set(BIMG_DIR "${bimg_SOURCE_DIR}")
