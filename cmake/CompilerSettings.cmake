@@ -57,6 +57,13 @@ function(stf_apply_sanitizers target)
         endif()
         target_compile_options(${target} PRIVATE ${_stf_sanitizer_flags})
         target_link_options(${target} PUBLIC ${_stf_sanitizer_flags})
+        # Microsoft's standard library marks the memory of strings and vectors for
+        # AddressSanitizer, and the linker refuses objects that disagree on it; the libraries we
+        # use are not built with the sanitizer, so the marking is left out (the sanitizer still
+        # checks everything else).
+        if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+            target_compile_definitions(${target} PRIVATE _DISABLE_STRING_ANNOTATION _DISABLE_VECTOR_ANNOTATION)
+        endif()
     endif()
 endfunction()
 
