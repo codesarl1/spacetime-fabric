@@ -12,6 +12,7 @@ module;
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 export module stf.gfx:scene;
@@ -114,6 +115,9 @@ public:
     /// the first point to full opacity at the last. With `on_sheet` the line is drawn on the
     /// sheet (see LineStrip); the points given are the true ones either way.
     void add_polyline(ConstVec3ArrayView points, std::size_t count, const Vec3& offset, Color color,
+                      float oldest_alpha = 1.0F, bool on_sheet = false);
+    /// The same with a colour for each point (`colors` has at least `count`), each faded likewise.
+    void add_polyline(ConstVec3ArrayView points, std::size_t count, const Vec3& offset, std::span<const Color> colors,
                       float oldest_alpha = 1.0F, bool on_sheet = false);
 
     /// Adds the sheet. Works out the patches of its mesh (see sheet.cppm) and makes everything

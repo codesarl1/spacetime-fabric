@@ -109,14 +109,14 @@ void draw_view_buttons(view::Session& session, ImVec2 corner) {
 
 // The scale of the picture, in its bottom left corner: a bar of a round length with it in
 // words and, under it, how large the squares of the sheet's grid are (`grid_spacing` between
-// its lines; nothing if no grid is drawn).
-void draw_scale(ImDrawList* list, const gfx::OrbitCamera& camera, ImVec2 corner, float units_per_pixel,
-                double viewport_height, double grid_spacing) {
+// its lines; nothing if no grid is drawn). Returns the top of what it drew.
+float draw_scale(ImDrawList* list, const gfx::OrbitCamera& camera, ImVec2 corner, float units_per_pixel,
+                 double viewport_height, double grid_spacing) {
     const float em = ImGui::GetFontSize();
     const view::ScaleBar bar =
         view::fit_scale_bar(camera, viewport_height, static_cast<double>(11.0F * em / units_per_pixel));
     if (!(bar.length > 0.0)) {
-        return;
+        return corner.y;
     }
     const float length = static_cast<float>(bar.pixels) * units_per_pixel;
     std::string label = view::describe_length(bar.length);
@@ -155,7 +155,8 @@ void draw_scale(ImDrawList* list, const gfx::OrbitCamera& camera, ImVec2 corner,
     const float below = squares.empty() ? 0.0F : gap + row * static_cast<float>(squares.size());
     const float above = tick + 0.25F * em + label_size.y + (where.empty() ? 0.0F : where_size.y);
     const ImVec2 start(corner.x + margin + padding, corner.y - margin - padding - below); // the bar's left end
-    list->AddRectFilled(ImVec2(start.x - padding, start.y - above - padding),
+    const float box_top = start.y - above - padding;
+    list->AddRectFilled(ImVec2(start.x - padding, box_top),
                         ImVec2(start.x + widest + padding, start.y + below + padding), IM_COL32(8, 10, 16, 170), 3.0F);
     const ImU32 ink = IM_COL32(235, 240, 250, 255);
     const ImU32 muted = IM_COL32(170, 190, 225, 255);
@@ -176,6 +177,69 @@ void draw_scale(ImDrawList* list, const gfx::OrbitCamera& camera, ImVec2 corner,
         list->AddRect(at, ImVec2(at.x + square.side, at.y + square.side), square.ink, 0.0F, ImDrawFlags_None, 1.5F);
         draw_label(list, ImVec2(start.x + beside, top), muted, square.size);
         top += row;
+    }
+    return box_top;
+}
+
+// The colour scale of the trails, when they are coloured by a quantity: what it is and from
+// what it is measured, the scale, and the values at its ends. Its bottom is at `bottom`.
+void draw_trail_scale(ImDrawList* list, const view::TrailLegend& legend, std::span<const BodyInfo> bodies, float left,
+                      float bottom) {
+    const view::TrailQuantity& quantity = view::trail_quantity(legend.color);
+    const auto name = [&](int index) { return std::string(bodies[static_cast<std::size_t>(index)].name); };
+    const bool one = legend.colored >= 0 && static_cast<std::size_t>(legend.colored) < bodies.size();
+    std::string title = std::format("{}{}", one ? name(legend.colored) + "'s trail: " : "Trails: ", quantity.name);
+    if (quantity.from_a_body) {
+        const bool from_body =
+            legend.measured_from >= 0 && static_cast<std::size_t>(legend.measured_from) < bodies.size();
+        title +=
+            from_body ? std::format(", from {}", name(legend.measured_from)) : std::string(", from the barycentre");
+    }
+    const std::string low = view::describe_trail_value(legend.color, legend.lowest);
+    const std::string high = view::describe_trail_value(legend.color, legend.highest);
+    const std::string middle = legend.two_sided ? std::string("0") : std::string();
+    std::string range;
+    if (legend.two_sided) {
+        range = std::format("closer (blue) or away (red); along the trails {} to {}",
+                            view::describe_trail_value(legend.color, legend.least),
+                            view::describe_trail_value(legend.color, legend.most));
+    }
+
+    const float em = ImGui::GetFontSize();
+    const float margin = 0.75F * em;
+    const float padding = 0.35F * em;
+    const float bar_width = 14.0F * em;
+    const float bar_height = 0.6F * em;
+    const float line = ImGui::GetTextLineHeight();
+    const float title_width = ImGui::CalcTextSize(title.c_str()).x;
+    const float range_width = ImGui::CalcTextSize(range.c_str()).x;
+    const float widest = std::max({bar_width, title_width, range_width});
+    const float height = line + 0.25F * em + bar_height + 0.15F * em + line + (range.empty() ? 0.0F : line);
+    const ImVec2 at(left + margin + padding, bottom - 0.5F * em - padding - height);
+    list->AddRectFilled(ImVec2(at.x - padding, at.y - padding),
+                        ImVec2(at.x + widest + padding, at.y + height + padding), IM_COL32(8, 10, 16, 170), 3.0F);
+    const ImU32 ink = IM_COL32(235, 240, 250, 255);
+    const ImU32 muted = IM_COL32(170, 190, 225, 255);
+    draw_label(list, at, ink, title);
+    // The scale, in narrow strips each of one colour.
+    const float bar_top = at.y + line + 0.25F * em;
+    constexpr int strips = 48;
+    for (int s = 0; s < strips; ++s) {
+        const float x0 = at.x + bar_width * static_cast<float>(s) / strips;
+        const float x1 = at.x + bar_width * static_cast<float>(s + 1) / strips;
+        const gfx::Color c = view::trail_scale_color((static_cast<double>(s) + 0.5) / strips, legend.two_sided);
+        list->AddRectFilled(ImVec2(x0, bar_top), ImVec2(x1 + 0.5F, bar_top + bar_height),
+                            ImGui::ColorConvertFloat4ToU32(ImVec4(c.r, c.g, c.b, 1.0F)));
+    }
+    const float values_top = bar_top + bar_height + 0.15F * em;
+    draw_label(list, ImVec2(at.x, values_top), muted, low);
+    if (!middle.empty()) {
+        const float w = ImGui::CalcTextSize(middle.c_str()).x;
+        draw_label(list, ImVec2(at.x + 0.5F * (bar_width - w), values_top), muted, middle);
+    }
+    draw_label(list, ImVec2(at.x + bar_width - ImGui::CalcTextSize(high.c_str()).x, values_top), muted, high);
+    if (!range.empty()) {
+        draw_label(list, ImVec2(at.x, values_top + line), muted, range);
     }
 }
 
@@ -372,8 +436,11 @@ void Workspace::draw_viewport(view::Session& session, gfx::Renderer& renderer) {
     const std::optional<view::SheetPlan>& drawn_sheet = session.sheet();
     const double grid_spacing =
         drawn_sheet && session.settings().fabric.show_grid ? drawn_sheet->layout.grid_spacing : 0.0;
-    draw_scale(list, session.drawn_camera(), ImVec2(origin.x, origin.y + size.y), units_per_pixel,
-               static_cast<double>(height), grid_spacing);
+    const float scale_top = draw_scale(list, session.drawn_camera(), ImVec2(origin.x, origin.y + size.y),
+                                       units_per_pixel, static_cast<double>(height), grid_spacing);
+    if (const view::TrailLegend& trails = session.trail_legend(); trails.shown) {
+        draw_trail_scale(list, trails, session.simulation().bodies(), origin.x, scale_top);
+    }
     draw_view_buttons(session, ImVec2(origin.x + size.x, origin.y + size.y));
     ImGui::End();
 }
@@ -430,6 +497,29 @@ void Workspace::draw_view_panel(view::Session& session) {
     body_combo("Relative to", bodies, settings.trail_frame);
     ImGui::SetItemTooltip("Trails show where each body has been as seen from this body:\n"
                           "relative to the Earth, the Moon's trail is its orbit around the Earth.");
+    const view::TrailQuantity& quantity = view::trail_quantity(settings.trail_color);
+    if (ImGui::BeginCombo("Colour by", std::string(quantity.name).c_str())) {
+        for (const view::TrailQuantity& other : view::trail_quantities()) {
+            if (ImGui::Selectable(std::string(other.name).c_str(), other.color == settings.trail_color)) {
+                settings.trail_color = other.color;
+            }
+            ImGui::SetItemTooltip("%s", std::string(other.meaning).c_str());
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("Colours each point of a trail by a quantity of the body when it was there,\n"
+                          "read on the colour scale under the picture's other legends.");
+    if (settings.trail_color != view::TrailColor::body) {
+        if (quantity.from_a_body) {
+            body_combo("Measured from", bodies, settings.trail_measured_from);
+            ImGui::SetItemTooltip("The body the distance, speed or energy is measured from;\n"
+                                  "from the barycentre, energies count the pull of every other body.");
+        }
+        body_combo("Coloured", bodies, settings.trail_colored, "Every body's trail");
+        ImGui::SetItemTooltip("One body's trail alone has a scale of its own: the Moon's,\n"
+                              "measured from the Earth, shows its nearest and farthest points.\n"
+                              "The other trails keep their bodies' colours.");
+    }
     ImGui::SliderFloat("Fade", &settings.trail_fade, static_cast<float>(view::limits::trail_fade.least),
                        static_cast<float>(view::limits::trail_fade.most), "%.2f");
     ImGui::SliderFloat("Width", &settings.line_width, static_cast<float>(view::limits::line_width.least),

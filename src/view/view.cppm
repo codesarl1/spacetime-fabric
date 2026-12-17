@@ -17,6 +17,7 @@ export import :settings;
 export import :diagnostics;
 export import :fabric;
 export import :shells;
+export import :trails;
 export import :scene;
 export import :scale;
 export import :section;

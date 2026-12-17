@@ -52,6 +52,21 @@ enum class LatticeColor {
     clock_slowing, ///< how much clocks run slow there, as the depth of the sheet shows
 };
 
+/// What the trails are coloured by: each body's own colour, or a quantity at each point of
+/// its path, read on a colour scale. The quantities that involve another body are measured
+/// from the one chosen (ViewSettings::trail_measured_from), or from the barycentre.
+enum class TrailColor {
+    body,             ///< the body's own colour
+    distance,         ///< from the body measured from [m]
+    speed,            ///< relative to it [m/s]
+    radial_speed,     ///< towards (negative) or away from it (positive) [m/s]
+    acceleration,     ///< by gravity, relative to it (Newton's law) [m/s^2]
+    kinetic_energy,   ///< v^2/2 relative to it, per kilogram of the body [J/kg]
+    potential_energy, ///< -GM/r of that body, or of all the others from the barycentre, per kilogram [J/kg]
+    orbital_energy,   ///< the two together: negative while the body is bound to it [J/kg]
+    clock_slowing,    ///< how much slower than coordinate time the body's clock runs (motion and gravity)
+};
+
 /// Whose view of the field the sheet graphs.
 enum class FieldFrame {
     /// The field as it is in the coordinates of the simulation, at rest with the barycentre:
@@ -164,6 +179,9 @@ inline constexpr Range time_warp{1.0, 1.0e9}; ///< its size [simulated s per rea
 /// "No body": the barycentre of the system (the origin of the coordinates) instead.
 inline constexpr int barycenter = -1;
 
+/// "Not one body": the trails of every body are coloured by the quantity.
+inline constexpr int every_body = -1;
+
 /// How the scene is presented.
 struct ViewSettings {
     int focus_body = 0; ///< the body the camera follows, or `barycenter`
@@ -175,7 +193,10 @@ struct ViewSettings {
     bool show_trails = true;
     int trail_frame = barycenter; ///< trails show motion relative to this body, or to the barycentre
     float trail_fade = 0.1F;      ///< opacity of a trail's oldest end relative to its newest
-    float line_width = 1.5F;      ///< [pixels]
+    TrailColor trail_color = TrailColor::body;
+    int trail_measured_from = barycenter; ///< the body the coloured quantity is measured from, or the barycentre
+    int trail_colored = every_body;       ///< whose trail is coloured by it: one body's, or every body's
+    float line_width = 1.5F;              ///< [pixels]
     FabricSettings fabric;
     SectionSettings section;
     /// The orbit the diagnostics plot: of this body around that one; -1 for none.

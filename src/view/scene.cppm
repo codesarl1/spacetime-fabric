@@ -27,6 +27,7 @@ import :fabric;
 import :section;
 import :settings;
 import :shells;
+import :trails;
 
 export namespace stf::view {
 
@@ -63,6 +64,8 @@ public:
     [[nodiscard]] const LatticeLegend& lattice_legend() const noexcept { return lattice_legend_; }
     /// What the shells in the last picture showed; `shown` is false if there were none.
     [[nodiscard]] const ShellLegend& shell_legend() const noexcept { return shell_legend_; }
+    /// What the trails were coloured by in the last picture; `shown` is false if by their bodies.
+    [[nodiscard]] const TrailLegend& trail_legend() const noexcept { return trail_legend_; }
     /// Those shells as they were worked out, if the picture had any: the surfaces themselves,
     /// for whoever wants to draw them another way.
     [[nodiscard]] const std::optional<ShellPlan>& shells() const noexcept { return shells_; }
@@ -78,12 +81,20 @@ public:
     [[nodiscard]] const std::optional<SheetSection>& section() const noexcept { return section_; }
 
 private:
+    // Works out the quantity the trails are coloured by along them, and its scale.
+    void color_trails(const Simulation& simulation, const State& shown, std::size_t samples,
+                      const ViewSettings& settings);
+
     Vec3Array trail_;
     std::vector<BodyMarker> markers_;
     gfx::OrbitCamera camera_;
     FabricLegend legend_;
     LatticeLegend lattice_legend_;
     ShellLegend shell_legend_;
+    TrailLegend trail_legend_;
+    std::vector<std::vector<double>> trail_values_; // of the quantity, at each point of each trail
+    std::vector<gfx::Color> trail_colors_;
+    std::vector<Vec3> sample_position_, sample_velocity_; // all bodies at one sample of the history
     // The shells and what they were worked out for: they are kept from picture to picture
     // while none of that changes (a paused scene, looked at from all sides).
     struct ShellInputs {

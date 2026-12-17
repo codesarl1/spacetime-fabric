@@ -63,6 +63,9 @@ std::size_t body_of(const Simulation& simulation, const Json& named);
 int body_or_barycentre(const Simulation& simulation, const Json& named);
 
 Json body_or_barycentre(const Simulation& simulation, int body);
+/// A body, or "every" (view::every_body): whose trails are coloured.
+int body_or_every(const Simulation& simulation, const Json& named);
+Json body_or_every(const Simulation& simulation, int body);
 
 // The system as it is at this moment, to change and go on from.
 Scenario as_it_is(const Simulation& simulation);
@@ -116,6 +119,16 @@ inline constexpr std::array<Word<DepthTransform>, 2> transforms = {
     {{DepthTransform::logarithmic, "logarithmic"}, {DepthTransform::linear, "linear"}}};
 inline constexpr std::array<Word<view::LatticeColor>, 2> lattice_colors = {
     {{view::LatticeColor::curvature, "curvature"}, {view::LatticeColor::clock_slowing, "slowing"}}};
+inline constexpr std::array<Word<view::TrailColor>, 9> trail_colors = {
+    {{view::TrailColor::body, "body"},
+     {view::TrailColor::distance, "distance"},
+     {view::TrailColor::speed, "speed"},
+     {view::TrailColor::radial_speed, "radial_speed"},
+     {view::TrailColor::acceleration, "acceleration"},
+     {view::TrailColor::kinetic_energy, "kinetic_energy"},
+     {view::TrailColor::potential_energy, "potential_energy"},
+     {view::TrailColor::orbital_energy, "orbital_energy"},
+     {view::TrailColor::clock_slowing, "clock_slowing"}}};
 inline constexpr std::array<Word<view::Outlook>, 4> outlooks = {{{view::Outlook::oblique, "oblique"},
                                                                  {view::Outlook::above, "above"},
                                                                  {view::Outlook::side, "side"},

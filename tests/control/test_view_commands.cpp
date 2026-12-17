@@ -102,6 +102,9 @@ TEST_CASE("the view is read and set by command", "[control][commands]") {
     CHECK(before.at("body_scale") == settings.body_scale);
     CHECK(before.at("show_trails") == settings.show_trails);
     CHECK(before.at("trail_frame") == "barycentre");
+    CHECK(before.at("trail_color") == "body");
+    CHECK(before.at("trail_measured_from") == "barycentre");
+    CHECK(before.at("trail_colored") == "every");
     CHECK(before.at("fabric").at("form") == "sheet");
     CHECK(before.at("fabric").at("field") == "local");
     CHECK(before.at("fabric").at("plane") == "ecliptic");
@@ -127,6 +130,9 @@ TEST_CASE("the view is read and set by command", "[control][commands]") {
                          {"show_trails", false},
                          {"trail_frame", "earth"},
                          {"trail_fade", 0.5},
+                         {"trail_color", "orbital_energy"},
+                         {"trail_measured_from", "earth"},
+                         {"trail_colored", "moon"},
                          {"line_width", 2.5},
                          {"fabric", {{"form", "shells"},        {"field", "whole"},
                                      {"plane", "two_bodies"},   {"plane_bodies", {"sun", 2}},
@@ -149,6 +155,9 @@ TEST_CASE("the view is read and set by command", "[control][commands]") {
     CHECK_FALSE(settings.show_trails);
     CHECK(settings.trail_frame == 1);
     CHECK(settings.trail_fade == 0.5F);
+    CHECK(settings.trail_color == stf::view::TrailColor::orbital_energy);
+    CHECK(settings.trail_measured_from == 1);
+    CHECK(settings.trail_colored == 2);
     CHECK(settings.line_width == 2.5F);
     const stf::view::FabricSettings& fabric = settings.fabric;
     CHECK(fabric.form == stf::view::FabricForm::shells);
@@ -353,5 +362,34 @@ TEST_CASE("what the picture shows is told: the form of the fabric and where the 
     CHECK(picture.at("fabric") == "none");
     CHECK(picture.at("sheet").is_null());
     CHECK(picture.at("shells").is_null());
+    // The trails' colour scale: none while they are in their bodies' colours...
+    CHECK(picture.at("trails").is_null());
+    // ...and the Moon's distance from the Earth along its trail when they are coloured by it.
+    driven.call("simulation_step", {{"steps", 200}});
+    driven.call("view_set", {{"show_trails", true},
+                             {"trail_color", "distance"},
+                             {"trail_measured_from", "earth"},
+                             {"trail_colored", "every"}});
+    picture = driven.call("picture_describe");
+    REQUIRE(picture.at("trails").is_object());
+    const stf::view::TrailLegend& trails = driven.session.trail_legend();
+    REQUIRE(trails.shown);
+    CHECK(picture["trails"].at("colored_by") == "distance");
+    CHECK(picture["trails"].at("measured_from") == "earth");
+    CHECK(picture["trails"].at("colored") == "every");
+    CHECK(picture["trails"].at("two_sided") == false);
+    CHECK(picture["trails"].at("lowest") == trails.lowest);
+    CHECK(picture["trails"].at("highest") == trails.highest);
+    CHECK(picture["trails"].at("least") == trails.least);
+    CHECK(picture["trails"].at("most") == trails.most);
+    CHECK(picture["trails"].at("highest_in_words") == stf::view::describe_trail_value(trails.color, trails.highest));
+    CHECK(trails.most > 1.4e11); // every trail: the Sun's too, an astronomical unit from the Earth
+    driven.call("view_set", {{"trail_colored", "moon"}});
+    picture = driven.call("picture_describe");
+    CHECK(picture["trails"].at("colored") == "moon");
+    CHECK(picture["trails"].at("most").get<double>() < 4.1e8);
+    CHECK(picture["trails"].at("least").get<double>() > 3.5e8);
+    CHECK(driven.fails("view_set", {{"trail_color", "colour"}}).kind == Failure::Kind::bad_arguments);
+    CHECK(driven.fails("view_set", {{"trail_colored", "pluto"}}).kind == Failure::Kind::refused);
     CHECK(driven.fails("picture_describe", {{"width", 8}}).kind == Failure::Kind::bad_arguments);
 }

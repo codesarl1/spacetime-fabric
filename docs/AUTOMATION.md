@@ -209,10 +209,10 @@ document to that list.
 | Command | Takes (`?`: may be left out) | What it does |
 |---|---|---|
 | `view_get` | nothing | Every choice about the view: what the camera follows and from where, how bodies and trails are drawn, the form of the fabric (sheet, lattice or shells) and its settings, and the cut through the sheet. (reads only) |
-| `view_set` | `focus`?, `body_scale`?, `min_body_pixels`?, `show_trails`?, `trail_frame`?, `trail_fade`?, `line_width`?, `fabric`?, `section`?, `camera`? | Sets any of what view_get shows; give what is to change. |
+| `view_set` | `focus`?, `body_scale`?, `min_body_pixels`?, `show_trails`?, `trail_frame`?, `trail_fade`?, `trail_color`?, `trail_measured_from`?, `trail_colored`?, `line_width`?, `fabric`?, `section`?, `camera`? | Sets any of what view_get shows; give what is to change. `trail_color` colours the trails by a quantity at each point (`distance`, `speed`, `radial_speed`, `acceleration`, `kinetic_energy`, `potential_energy`, `orbital_energy`, `clock_slowing`; `body` for their own colours), measured from `trail_measured_from` (a body or `barycentre`), on the trail of `trail_colored` (a body, or `every`). |
 | `view_look_from` | `from` | Turns the camera: oblique (in perspective, from 30 degrees above the plane), above (a plan), side (an elevation: the sheet edge-on) or isometric. |
 | `view_frame_all` | nothing | Moves the camera back or forth to where it shows every body, looking at the one it follows. |
-| `picture_describe` | `width`?, `height`? | Composes the picture as it would be drawn now and says what is in it: the camera, the form of the fabric with what its legend says (the scale of the sheet, the lattice's exaggeration, the clock slowing on each shell), and where each body is in the picture [pixels]. (reads only) |
+| `picture_describe` | `width`?, `height`? | Composes the picture as it would be drawn now and says what is in it: the camera, the form of the fabric with what its legend says (the scale of the sheet, the lattice's exaggeration, the clock slowing on each shell), the colour scale of the trails when they are coloured by a quantity, and where each body is in the picture [pixels]. (reads only) |
 
 **The guide**
 

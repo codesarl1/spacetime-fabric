@@ -58,6 +58,8 @@ struct Options {
     std::string simd;                         // name of the kernel set to use; empty: as the preferences have it
     std::vector<std::string> panels;          // panels to bring to the front
     std::vector<std::string> cut; // keys of the bodies to cut the sheet through, and of one to compare without
+    std::vector<std::string>
+        trail_color; // the quantity trails are coloured by, the body it is measured from, whose trail
     struct WhatIf {
         std::string body;   // key of the body to change
         std::string around; // key of the body its speed and distance are counted from

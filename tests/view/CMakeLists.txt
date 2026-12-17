@@ -17,6 +17,7 @@ stf_add_test(stf_view_tests
         test_section.cpp
         test_session.cpp
         test_shells.cpp
+        test_trails.cpp
         test_whatif.cpp
     DEPS
         stf::view

@@ -257,3 +257,48 @@ TEST_CASE("the Fabric panel's switches switch what they say", "[ui][gpu][window]
     CHECK(session.legend().shown);
     CHECK(application.renderer->error_count() == 0);
 }
+
+TEST_CASE("the View panel colours the trails by what is chosen", "[ui][gpu][window]") {
+    Application application;
+    Session session = session_of("sun-earth-moon");
+    REQUIRE(application.workspace.show_panel("view"));
+    application.frames(session, 10);
+    // The trails' choices are at the foot of the panel, below what it shows at once: it is
+    // scrolled down to them, as a person would.
+    const auto pick = [&](const char* chooser, std::string_view entry) {
+        ImGuiWindow* view = ImGui::FindWindowByName("View");
+        REQUIRE(view != nullptr);
+        ImGui::SetScrollY(view, view->ScrollMax.y);
+        application.frames(session, 2);
+        press("View", chooser);
+        application.frames(session, 2);
+        press("##Combo_00", entry); // Dear ImGui's name for the first list that is open
+        application.frames(session, 2);
+    };
+    const stf::view::ViewSettings& settings = session.settings();
+    REQUIRE(settings.trail_color == stf::view::TrailColor::body);
+    CHECK_FALSE(session.trail_legend().shown);
+
+    pick("Colour by", "Distance");
+    CHECK(settings.trail_color == stf::view::TrailColor::distance);
+    pick("Measured from", "Earth");
+    CHECK(settings.trail_measured_from == 1);
+    pick("Coloured", "Moon");
+    CHECK(settings.trail_colored == 2);
+    application.frames(session, 2);
+    const stf::view::TrailLegend& legend = session.trail_legend();
+    REQUIRE(legend.shown);
+    CHECK(legend.color == stf::view::TrailColor::distance);
+    CHECK(legend.measured_from == 1);
+    CHECK(legend.colored == 2);
+    check_laid_out("View");
+    check_laid_out("Viewport");
+
+    // Clock slowing is measured from nothing: the choice of a body goes.
+    pick("Colour by", "Clock slowing");
+    CHECK(settings.trail_color == stf::view::TrailColor::clock_slowing);
+    CHECK(session.trail_legend().shown);
+    pick("Colour by", "Body's own colour");
+    CHECK_FALSE(session.trail_legend().shown);
+    CHECK(application.renderer->error_count() == 0);
+}

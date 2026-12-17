@@ -83,6 +83,12 @@ constexpr std::string_view usage_text =
     "  --cut <a>,<b>[,<c>]  Show the sheet in profile along the line from body a through body\n"
     "                     b, in the Cross-section panel; with c, compared with the sheet as\n"
     "                     it would be without body c\n"
+    "  --trail-color <what>[,<from>[,<body>]]  Colour the trails by a quantity: distance,\n"
+    "                     speed, radial_speed, acceleration, kinetic_energy, potential_energy,\n"
+    "                     orbital_energy or clock_slowing (or body, their own colours);\n"
+    "                     measured from the body <from> (or barycentre), and only <body>'s\n"
+    "                     trail if given. distance,earth,moon colours the Moon's orbit by\n"
+    "                     its distance from the Earth\n"
     "  --guide <step>     Start in the guide to what the sheet is, at this step (1 to 6)\n"
     "  --font <name>      Set the interface in this typeface (see --list-fonts)\n"
     "  --list-fonts       List the typefaces this build has, then exit\n"
@@ -369,6 +375,25 @@ std::expected<Options, std::string> parse_arguments(int argc, char** argv) {
                 return std::unexpected(std::format("--cut needs two or three bodies as a,b or a,b,c, got '{}'", value));
             }
             options.cut = std::move(keys);
+        } else if (const auto trail = is("--trail-color"); !trail || *trail) {
+            std::vector<std::string> parts;
+            for (std::string_view rest = value; trail;) {
+                const std::size_t comma = rest.find(',');
+                parts.emplace_back(rest.substr(0, comma));
+                if (comma == std::string_view::npos) {
+                    break;
+                }
+                rest.remove_prefix(comma + 1);
+            }
+            if (!trail || parts.size() > 3 || std::ranges::any_of(parts, &std::string::empty) ||
+                stf::view::trail_quantity(parts[0]) == nullptr) {
+                return std::unexpected(std::format(
+                    "--trail-color needs a quantity (distance, speed, radial_speed, acceleration, kinetic_energy, "
+                    "potential_energy, orbital_energy, clock_slowing or body), then the body it is measured from "
+                    "and the body whose trail, got '{}'",
+                    value));
+            }
+            options.trail_color = std::move(parts);
         } else if (const auto guide = is("--guide"); !guide || *guide) {
             const auto step = guide ? parse_number<int>(value) : std::nullopt;
             if (!step || *step < 1 || *step > static_cast<int>(stf::view::guide_steps().size())) {

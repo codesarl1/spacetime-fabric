@@ -90,6 +90,15 @@ Json view_set(Host& host, const Json& arguments) {
         settings.trail_frame = body_or_barycentre(simulation, *frame);
     }
     settings.trail_fade = arguments.value("trail_fade", settings.trail_fade);
+    if (const auto color = arguments.find("trail_color"); color != arguments.end()) {
+        settings.trail_color = choice_of(trail_colors, *color);
+    }
+    if (const auto from = arguments.find("trail_measured_from"); from != arguments.end()) {
+        settings.trail_measured_from = body_or_barycentre(simulation, *from);
+    }
+    if (const auto colored = arguments.find("trail_colored"); colored != arguments.end()) {
+        settings.trail_colored = body_or_every(simulation, *colored);
+    }
     settings.line_width = arguments.value("line_width", settings.line_width);
     if (const auto given = arguments.find("fabric"); given != arguments.end()) {
         view::FabricSettings& fabric = settings.fabric;
@@ -231,6 +240,19 @@ Json picture_describe(Host& host, const Json& arguments) {
                   {"normal", numbers(legend.normal)},
                   {"falling_with", body(legend.local_to)}};
     }
+    Json trails = nullptr;
+    if (const view::TrailLegend& legend = session.trail_legend(); legend.shown) {
+        trails = {{"colored_by", word_of(trail_colors, legend.color)},
+                  {"measured_from", body_or_barycentre(simulation, legend.measured_from)},
+                  {"colored", body_or_every(simulation, legend.colored)},
+                  {"two_sided", legend.two_sided},
+                  {"lowest", legend.lowest},
+                  {"highest", legend.highest},
+                  {"least", legend.least},
+                  {"most", legend.most},
+                  {"lowest_in_words", view::describe_trail_value(legend.color, legend.lowest)},
+                  {"highest_in_words", view::describe_trail_value(legend.color, legend.highest)}};
+    }
     Json bodies = Json::array();
     for (const view::BodyMarker& marker : session.markers()) {
         Json entry = {{"key", simulation.bodies()[marker.body].key}, {"in_front", marker.in_front}};
@@ -257,6 +279,7 @@ Json picture_describe(Host& host, const Json& arguments) {
             {"sheet", std::move(sheet)},
             {"lattice", std::move(lattice)},
             {"shells", std::move(shells)},
+            {"trails", std::move(trails)},
             {"bodies", std::move(bodies)},
             {"drawn",
              {{"spheres", frame.spheres.size()},

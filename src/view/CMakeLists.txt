@@ -20,6 +20,7 @@ stf_add_library(view
         session.cppm
         settings.cppm
         shells.cppm
+        trails.cppm
         view.cppm
         whatif.cppm
     SOURCES
@@ -33,6 +34,7 @@ stf_add_library(view
         section.cpp
         session.cpp
         shells.cpp
+        trails.cpp
         whatif.cpp
     DEPS
         stf::core

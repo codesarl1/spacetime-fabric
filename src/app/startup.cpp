@@ -286,6 +286,19 @@ std::expected<stf::view::Session, std::string> make_session(const Options& optio
         }
         session.settings().section = {.shown = true, .body_a = bodies[0], .body_b = bodies[1], .without = bodies[2]};
     }
+    if (!options.trail_color.empty()) {
+        stf::view::ViewSettings& settings = session.settings();
+        settings.trail_color = stf::view::trail_quantity(options.trail_color[0])->color;
+        for (std::size_t i = 1; i < options.trail_color.size(); ++i) {
+            const std::string& key = options.trail_color[i];
+            const int body = stf::view::find_body_index(session.simulation().scenario(), key);
+            if (body == stf::view::barycenter && !(i == 1 && key == "barycentre")) {
+                return std::unexpected(
+                    std::format("scenario '{}' has no body '{}'", session.simulation().scenario().key, key));
+            }
+            (i == 1 ? settings.trail_measured_from : settings.trail_colored) = body;
+        }
+    }
     if (options.zoom) {
         session.camera().zoom(1.0 / *options.zoom);
     }

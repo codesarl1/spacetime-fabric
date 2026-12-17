@@ -120,6 +120,20 @@ Json body_or_barycentre(const Simulation& simulation, int body) {
     return simulation.bodies()[static_cast<std::size_t>(body)].key;
 }
 
+int body_or_every(const Simulation& simulation, const Json& named) {
+    if (named.is_string() && named.get<std::string_view>() == "every") {
+        return view::every_body;
+    }
+    return static_cast<int>(body_of(simulation, named));
+}
+
+Json body_or_every(const Simulation& simulation, int body) {
+    if (body < 0 || static_cast<std::size_t>(body) >= simulation.body_count()) {
+        return "every";
+    }
+    return simulation.bodies()[static_cast<std::size_t>(body)].key;
+}
+
 // The system as it is at this moment, to change and go on from.
 Scenario as_it_is(const Simulation& simulation) {
     return continued(simulation.scenario(), simulation.state(), simulation.time());
@@ -222,6 +236,9 @@ Json view_of(const view::Session& session) {
             {"show_trails", settings.show_trails},
             {"trail_frame", body_or_barycentre(simulation, settings.trail_frame)},
             {"trail_fade", settings.trail_fade},
+            {"trail_color", word_of(trail_colors, settings.trail_color)},
+            {"trail_measured_from", body_or_barycentre(simulation, settings.trail_measured_from)},
+            {"trail_colored", body_or_every(simulation, settings.trail_colored)},
             {"line_width", settings.line_width},
             {"fabric",
              {{"form", word_of(forms, fabric.form)},

@@ -113,6 +113,7 @@ public:
     [[nodiscard]] const LatticeLegend& lattice_legend() const noexcept { return composer_.lattice_legend(); }
     /// What the shells in the picture composed last show.
     [[nodiscard]] const ShellLegend& shell_legend() const noexcept { return composer_.shell_legend(); }
+    [[nodiscard]] const TrailLegend& trail_legend() const noexcept { return composer_.trail_legend(); }
     /// Those shells as they were worked out, if the picture had any.
     [[nodiscard]] const std::optional<ShellPlan>& shells() const noexcept { return composer_.shells(); }
     /// How many times the shells have been worked out (they are kept while nothing changes).

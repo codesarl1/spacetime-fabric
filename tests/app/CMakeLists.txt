@@ -145,6 +145,12 @@ foreach(_renderer IN ITEMS dawn bgfx)
 endforeach()
 stf_app_rejects(unknown_scenario "unknown scenario 'flat-earth'.*--list-scenarios" --scenario flat-earth)
 stf_app_rejects(unknown_focus "scenario 'earth-moon' has no body 'jupiter'" --scenario earth-moon --focus jupiter)
+stf_app_rejects(unknown_trail_color "--trail-color needs a quantity" --trail-color colour)
+stf_app_rejects(trail_color_with_too_much "--trail-color needs a quantity" --trail-color speed,earth,moon,sun)
+stf_app_rejects(trail_color_from_an_unknown_body "scenario 'earth-moon' has no body 'mars'"
+    --scenario earth-moon --trail-color speed,mars)
+stf_app_rejects(trail_color_of_an_unknown_body "scenario 'earth-moon' has no body 'barycentre'"
+    --scenario earth-moon --trail-color speed,earth,barycentre)
 
 # Scenarios of the user's own are files: found in their directory, where each is known by the
 # name of its file, or given by their path. What is wrong with one is said with its line.
@@ -625,6 +631,11 @@ if(TARGET stf_control)
             INPUT "${_sessions}/describe.jsonl"
             LINES 2
             OUTPUT "\"fabric\":\"shells\",\"sheet\":null,\"lattice\":null,\"shells\":{[^\n]*\"cut\":false,[^\n]*\n[^\n]*\"form\":\"shells\",[^\n]*\"shell_cut\":false,")
+        stf_app_serves(${_renderer}.colors_the_trails_as_asked
+            ARGUMENTS "--renderer|${_renderer}|--scenario|sun-earth-moon|--trail-color|distance,earth,moon"
+            INPUT "${_sessions}/describe.jsonl"
+            LINES 2
+            OUTPUT "\"trails\":{\"colored_by\":\"distance\",\"measured_from\":\"earth\",\"colored\":\"moon\",[^\n]*\n[^\n]*\"trail_color\":\"distance\",\"trail_measured_from\":\"earth\",\"trail_colored\":\"moon\",")
         stf_app_serves(${_renderer}.shows_the_lattice_as_asked
             ARGUMENTS "--renderer|${_renderer}|--scenario|sun-earth-moon|--fabric|lattice|--lattice-color|slowing|--field|whole"
             INPUT "${_sessions}/describe.jsonl"

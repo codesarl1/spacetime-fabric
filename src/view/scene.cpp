@@ -14,6 +14,7 @@ module;
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -333,6 +334,7 @@ void SceneComposer::compose(const Simulation& simulation, const State& shown, do
         }
     }
 
+    trail_legend_ = {};
     if (!settings.show_trails) {
         return;
     }
@@ -345,6 +347,7 @@ void SceneComposer::compose(const Simulation& simulation, const State& shown, do
     const auto reference = static_cast<std::size_t>(relative ? settings.trail_frame : 0);
     // A trail relative to a body is drawn around where that body is now.
     const Vec3 offset = relative ? shown.position[reference] : Vec3(Vec3::Zero());
+    color_trails(simulation, shown, samples, settings);
 
     trail_.resize(history.size() + 1);
     for (std::size_t i = 0; i < count; ++i) {
@@ -355,8 +358,87 @@ void SceneComposer::compose(const Simulation& simulation, const State& shown, do
         // The recorded samples, then the body's present position so that the trail ends at it.
         trail_.set(samples, shown.position[i] - offset);
         // The points are the true ones; on the sheet, the renderer moves each onto it.
-        builder.add_polyline(trail_.view(), samples + 1, offset, color_of(bodies[i]), settings.trail_fade,
-                             sheet_.has_value());
+        if (const std::vector<double>& values = trail_values_[i]; trail_legend_.shown && !values.empty()) {
+            const double low = trail_legend_.lowest;
+            const double span = trail_legend_.highest - low;
+            trail_colors_.resize(values.size());
+            for (std::size_t k = 0; k < values.size(); ++k) {
+                trail_colors_[k] =
+                    trail_scale_color(span > 0.0 ? (values[k] - low) / span : 0.5, trail_legend_.two_sided);
+            }
+            builder.add_polyline(trail_.view(), samples + 1, offset, trail_colors_, settings.trail_fade,
+                                 sheet_.has_value());
+        } else {
+            builder.add_polyline(trail_.view(), samples + 1, offset, color_of(bodies[i]), settings.trail_fade,
+                                 sheet_.has_value());
+        }
+    }
+}
+
+void SceneComposer::color_trails(const Simulation& simulation, const State& shown, std::size_t samples,
+                                 const ViewSettings& settings) {
+    const std::size_t count = std::min(simulation.body_count(), shown.size());
+    trail_values_.resize(count);
+    for (std::vector<double>& values : trail_values_) {
+        values.clear();
+    }
+    if (settings.trail_color == TrailColor::body) {
+        return;
+    }
+    const TrailQuantity& quantity = trail_quantity(settings.trail_color);
+    const int from = quantity.from_a_body && is_body(settings.trail_measured_from, count) ? settings.trail_measured_from
+                                                                                          : barycenter;
+    const auto colored = [&](std::size_t i) {
+        const bool chosen = settings.trail_colored == every_body || settings.trail_colored == static_cast<int>(i);
+        return chosen && from != static_cast<int>(i); // nothing to measure from itself
+    };
+    // The value at each recorded sample, then at the present position where the trail ends.
+    const History& history = simulation.history();
+    const std::span<const double> gm = simulation.gm();
+    sample_position_.resize(count);
+    sample_velocity_.resize(count);
+    for (std::size_t k = 0; k <= samples; ++k) {
+        for (std::size_t j = 0; j < count; ++j) {
+            sample_position_[j] = k < samples ? history.position(k, j) : Vec3(shown.position[j]);
+            sample_velocity_[j] = k < samples ? history.velocity(k, j) : Vec3(shown.velocity[j]);
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            if (colored(i)) {
+                trail_values_[i].push_back(
+                    trail_value(settings.trail_color, gm, sample_position_, sample_velocity_, i, from));
+            }
+        }
+    }
+    // The scale goes from the least to the largest value along the coloured trails; a two-sided
+    // one as far either side of zero.
+    double least = std::numeric_limits<double>::infinity();
+    double most = -least;
+    for (const std::vector<double>& values : trail_values_) {
+        for (const double value : values) {
+            if (std::isfinite(value)) {
+                least = std::min(least, value);
+                most = std::max(most, value);
+            }
+        }
+    }
+    if (!(least <= most)) {
+        return;
+    }
+    TrailLegend& legend = trail_legend_;
+    legend.shown = true;
+    legend.color = settings.trail_color;
+    legend.measured_from = from;
+    legend.colored = settings.trail_colored;
+    legend.two_sided = quantity.two_sided;
+    legend.least = least;
+    legend.most = most;
+    if (quantity.two_sided) {
+        const double size = std::max(std::abs(least), std::abs(most));
+        legend.lowest = -size;
+        legend.highest = size;
+    } else {
+        legend.lowest = least;
+        legend.highest = most;
     }
 }
 

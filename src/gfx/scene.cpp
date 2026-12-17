@@ -86,7 +86,19 @@ double SceneBuilder::add_sphere(const Vec3& center, double radius, Color color, 
 
 void SceneBuilder::add_polyline(ConstVec3ArrayView points, std::size_t count, const Vec3& offset, Color color,
                                 float oldest_alpha, bool on_sheet) {
+    add_polyline(points, count, offset, std::span<const Color>(&color, 1), oldest_alpha, on_sheet);
+}
+
+void SceneBuilder::add_polyline(ConstVec3ArrayView points, std::size_t count, const Vec3& offset,
+                                std::span<const Color> colors, float oldest_alpha, bool on_sheet) {
     count = std::min(count, points.size());
+    if (colors.empty()) {
+        return;
+    }
+    const bool one_color = colors.size() == 1; // (the form with one colour for the whole line)
+    if (!one_color) {
+        count = std::min(count, colors.size());
+    }
     if (count < 2) {
         return;
     }
@@ -96,6 +108,7 @@ void SceneBuilder::add_polyline(ConstVec3ArrayView points, std::size_t count, co
     const Vec3 shift = offset - eye_;
     for (std::size_t i = 0; i < count; ++i) {
         const float age = static_cast<float>(i) / static_cast<float>(count - 1); // 0 oldest, 1 newest
+        const Color& color = colors[one_color ? 0 : i];
         const float alpha = color.a * (oldest_alpha + (1.0F - oldest_alpha) * age);
         frame_.line_points.push_back(
             {.position = {static_cast<float>(points.x[i] + shift.x()), static_cast<float>(points.y[i] + shift.y()),

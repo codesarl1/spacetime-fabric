@@ -107,7 +107,7 @@ altered.
 |---|---|
 | Simulation | scenario, time (pause, step, time warp, backwards), the law of gravity (general relativity or Newton, and the PPN parameters β and γ), the step, the conserved quantities now |
 | Physics | what is being computed, from which equations and data, how relativistic the system is right now, and what is not modelled |
-| View | which body the camera follows and how far beside it the view has been moved, perspective or not, sizes of bodies and markers, trails |
+| View | which body the camera follows and how far beside it the view has been moved, perspective or not, sizes of bodies and markers, trails, and what they are coloured by |
 | Fabric | sheet, shells, lattice or none of them; for the sheet its field, plane, scale and drawing (with or without the flat grid to compare it with), for the shells their field, how many, whether they are cut open, and the slowing each stands for, for the lattice its field, the strength of its pull, what its lines are bright by; and the legend of either in numbers |
 | Diagnostics | plots against time: the conserved quantities, the barycentre, and the turning of an orbit's periapsis beside what relativity alone predicts |
 | Bodies | each body's GM, mass, radius, distance, speed, and how slow its clock runs; click one to follow it |
@@ -116,6 +116,32 @@ altered.
 | Cross-section | the sheet in profile along a line through two bodies, which is drawn on the sheet in white while the panel is in sight; the same without a chosen body, to compare; under the mouse, what each body adds at that place |
 | Guide | what the sheet is, in six steps, each a text and a view of the running simulation (also *Help* in the menu bar) |
 | What if | one body given another speed, distance or mass, as things are at that moment; what two bodies alone would then do, in words; and the simulation to see what really happens. Below that, closed until wanted: a body put in, a body taken out, and the scenario kept under a name |
+
+**Coloured trails.** In the View panel, *Colour by* colours each point of a trail by a
+quantity of the body when it was there, read on a colour scale beside the scale bar:
+
+| Colour by | What it shows |
+|---|---|
+| Distance | how far the body is from the one it is measured from: the nearest and farthest points of an orbit |
+| Speed | how fast it moves relative to it: fastest where it is nearest (Kepler's second law) |
+| Speed towards or away | blue where it comes closer, red where it goes away (as light is shifted) |
+| Acceleration | how hard gravity pulls it, compared with what it is measured from |
+| Kinetic energy | v²/2 per kilogram of the body |
+| Potential energy | −GM/r per kilogram: of the one body, or of all the others when measured from the barycentre |
+| Orbital energy | the two together: below zero the body is bound and cannot leave |
+| Clock slowing | how much slower the body's clock runs, from its speed and the gravity of the others, in time lost a day |
+
+Energies are per kilogram: multiplied by the body's mass they are in joules. They are not
+*mgh*, which holds only near a planet's surface, where the pull hardly changes with height:
+between bodies the potential energy is −GM*m*/*r*, zero infinitely far away. Speeds and
+energies depend on what they are measured from: the Moon goes round the Earth at about
+1 km/s, and round the Sun at about 30 km/s. *Coloured* may give one body's trail a scale of its
+own: *Sun, Earth and Moon*, the Moon's trail measured from the Earth by distance, shows
+where in each month it comes nearest. The same from the command line:
+
+```sh
+spacetime_fabric --scenario sun-earth-moon --focus earth --trail-color distance,earth,moon
+```
 
 Something to try: *Earth and Moon* at a year per second with the Diagnostics panel open. With
 general relativity the periapsis of the Moon's orbit turns at the predicted 0.06 arcseconds

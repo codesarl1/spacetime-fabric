@@ -266,6 +266,9 @@ std::vector<Command> make_table() {
                    "show_trails":{"type":"boolean"},
                    "trail_frame":)" STF_BODY_OR_BARYCENTRE R"(,
                    "trail_fade":{"type":"number","minimum":0,"maximum":1},
+                   "trail_color":{"type":"string","enum":["body","distance","speed","radial_speed","acceleration","kinetic_energy","potential_energy","orbital_energy","clock_slowing"],"description":"What the trails are coloured by: each body's own colour, or a quantity at each point of the path. Energies are per kilogram of the body; radial_speed is negative while it comes closer; clock_slowing is a fraction"},
+                   "trail_measured_from":)" STF_BODY_OR_BARYCENTRE R"(,
+                   "trail_colored":{"type":["integer","string"],"description":"Whose trail is coloured by the quantity: a body (its number from 0, or its key), or \"every\""},
                    "line_width":{"type":"number","minimum":1,"maximum":5,"description":"[pixels]"},
                    "fabric":{"type":"object","properties":{
                        "form":{"type":"string","enum":["none","sheet","lattice","shells"],"description":"sheet: clock slowing over one plane, as depth. lattice: a grid through space, drawn in where space holds more than flat space. shells: the surfaces in space on which clocks run equally slow"},
@@ -321,7 +324,8 @@ std::vector<Command> make_table() {
               "What the picture shows",
               "Composes the picture as it would be drawn now and says what is in it: the camera, the form of the "
               "fabric with what its legend says (the scale of the sheet, the lattice's exaggeration, the clock "
-              "slowing on each shell), and where each body is in the picture [pixels].",
+              "slowing on each shell), the colour scale of the trails when they are coloured by a quantity, and "
+              "where each body is in the picture [pixels].",
               R"({"type":"object","properties":{
                    "width":{"type":"integer","minimum":16,"maximum":16384,"description":"[pixels]; the window's unless given"},
                    "height":{"type":"integer","minimum":16,"maximum":16384}},
