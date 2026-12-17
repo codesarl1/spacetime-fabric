@@ -59,8 +59,8 @@ stf_cli_test(shows_how_it_is_used_when_asked_in_a_word
     OUTPUT "^Usage: stf <command> \\[options\\]\n.*status 3\\.\n$")
 stf_cli_test(lists_the_scenarios_in_their_groups
     ARGUMENTS "list"
-    OUTPUT "^Solar system\n  earth-moon +Earth and Moon\n.*  ulysses +Ulysses[^\n]*\nStars, pulsars and black holes\n.*  oj-287 +[^\n]+\n$"
-    LINES 15)
+    OUTPUT "^Solar system\n  earth-moon +Earth and Moon\n.*\nSpacecraft\n  ulysses +Ulysses[^\n]*\n.*  artemis-1-moon +Artemis I[^\n]*\nStars, pulsars and black holes\n.*  oj-287 +[^\n]+\n$"
+    LINES 29)
 stf_cli_test(prints_a_scenario_as_a_scenario_file
     ARGUMENTS "scenario|sun-earth-moon"
     OUTPUT "scenario = sun-earth-moon\nname = Sun, Earth and Moon\n.*\\[body\\]\nkey = sun\n.*\\[body\\]\nkey = earth\n.*\\[body\\]\nkey = moon\n.*velocity = [-0-9.e ]+\n$")

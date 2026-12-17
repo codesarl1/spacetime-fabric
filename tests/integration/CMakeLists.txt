@@ -9,9 +9,11 @@
 stf_add_test(stf_integration_tests
     SOURCES
         test_jpl_validation.cpp
+        test_missions.cpp
         test_systems_validation.cpp
         test_ulysses.cpp
     DEPS
+        stf::sim
         stf::scenario
         stf::dynamics
         stf::kernels)

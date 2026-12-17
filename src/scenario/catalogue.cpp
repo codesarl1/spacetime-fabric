@@ -64,9 +64,29 @@ const std::array<BodyInfo, 11>& catalogue() {
 // Ulysses (ESA and NASA, 1990 to 2009) was sent to Jupiter, whose pull in February 1992
 // turned its orbit 80 degrees out of the plane of the planets, so that it passed over both
 // poles of the Sun every 6.2 years. Its body was 3.2 m x 3.3 m x 2.1 m.
-const std::array<BodyInfo, 1>& spacecraft() {
-    static const std::array<BodyInfo, 1> entries = {
+//
+// The others are those of the missions among the built-in scenarios (see scenarios.cpp). Their
+// sizes, rounded: Voyager's dish is 3.7 m across, Pioneer's 2.7 m; New Horizons is 2.7 m at its
+// widest, Cassini 6.8 m tall, Juno 20 m across its solar panels, Parker Solar Probe 3 m tall;
+// Mangalyaan and Chandrayaan-1 are boxes of about 1.5 m, Chandrayaan-2's orbiter is 5.8 m
+// across its panels, Chandrayaan-3's lander on its propulsion module 3.9 m tall, and Artemis
+// I's Orion 19 m across its panels.
+const std::array<BodyInfo, 13>& spacecraft() {
+    static const std::array<BodyInfo, 13> entries = {
         BodyInfo{"ulysses", "Ulysses", -55, 0.0, 1.65, {0.93F, 0.93F, 0.98F}, BodyKind::spacecraft},
+        BodyInfo{"voyager-1", "Voyager 1", -31, 0.0, 1.85, {1.00F, 0.84F, 0.45F}, BodyKind::spacecraft},
+        BodyInfo{"voyager-2", "Voyager 2", -32, 0.0, 1.85, {0.55F, 0.85F, 1.00F}, BodyKind::spacecraft},
+        BodyInfo{"pioneer-10", "Pioneer 10", -23, 0.0, 1.37, {0.95F, 0.70F, 0.95F}, BodyKind::spacecraft},
+        BodyInfo{"new-horizons", "New Horizons", -98, 0.0, 1.35, {0.65F, 1.00F, 0.70F}, BodyKind::spacecraft},
+        BodyInfo{"cassini", "Cassini", -82, 0.0, 3.4, {1.00F, 0.75F, 0.55F}, BodyKind::spacecraft},
+        BodyInfo{"juno", "Juno", -61, 0.0, 10.0, {0.70F, 0.80F, 1.00F}, BodyKind::spacecraft},
+        BodyInfo{
+            "parker-solar-probe", "Parker Solar Probe", -96, 0.0, 1.5, {1.00F, 0.60F, 0.45F}, BodyKind::spacecraft},
+        BodyInfo{"mangalyaan", "Mangalyaan", -3, 0.0, 0.75, {1.00F, 0.65F, 0.35F}, BodyKind::spacecraft},
+        BodyInfo{"chandrayaan-1", "Chandrayaan-1", -86, 0.0, 0.75, {0.95F, 0.95F, 0.60F}, BodyKind::spacecraft},
+        BodyInfo{"chandrayaan-2", "Chandrayaan-2", -152, 0.0, 2.9, {0.60F, 0.95F, 0.90F}, BodyKind::spacecraft},
+        BodyInfo{"chandrayaan-3", "Chandrayaan-3", -158, 0.0, 1.95, {1.00F, 0.80F, 0.60F}, BodyKind::spacecraft},
+        BodyInfo{"artemis-1", "Artemis I", -1023, 0.0, 9.5, {0.85F, 0.85F, 1.00F}, BodyKind::spacecraft},
     };
     return entries;
 }
@@ -98,6 +118,19 @@ const std::vector<EphemerisTable>& reference_tables() {
             auto table = parse_horizons_vectors(file->content);
             if (!table) {
                 throw std::logic_error("built-in ephemeris for " + std::string(body.key) + ": " + table.error());
+            }
+            // The states at the starts of the missions, kept apart from those above, which are
+            // the reference the simulation is checked against.
+            for (const embedded::EmbeddedText& candidate : embedded::horizons_files) {
+                if (candidate.key != "missions/" + std::string(body.key)) {
+                    continue;
+                }
+                auto more = parse_horizons_vectors(candidate.content);
+                if (!more || more->target_id != body.horizons_id) {
+                    throw std::logic_error("built-in ephemeris for the missions, " + std::string(body.key) + ": " +
+                                           (more ? "another body" : more.error()));
+                }
+                table->records.insert(table->records.end(), more->records.begin(), more->records.end());
             }
             if (table->target_id != body.horizons_id) {
                 throw std::logic_error("built-in ephemeris for " + std::string(body.key) +

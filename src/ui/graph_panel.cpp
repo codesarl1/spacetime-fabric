@@ -116,7 +116,12 @@ void Workspace::draw_graph_panel(view::Session& session) {
         graph_bodies_ = count;
         const view::ViewSettings& settings = session.settings();
         GraphAxis first{.time = false, .quantity = view::TrailColor::distance, .body = 0, .from = view::barycenter};
-        if (settings.orbit_body >= 0 && static_cast<std::size_t>(settings.orbit_body) < count) {
+        const auto spacecraft = std::ranges::find(bodies, BodyKind::spacecraft, &BodyInfo::kind);
+        if (spacecraft != bodies.end() && settings.focus_body >= 0) {
+            // A mission: how far the (first) spacecraft is from what it passes.
+            first.body = static_cast<int>(spacecraft - bodies.begin());
+            first.from = settings.focus_body;
+        } else if (settings.orbit_body >= 0 && static_cast<std::size_t>(settings.orbit_body) < count) {
             first.body = settings.orbit_body;
             first.from = settings.orbit_around;
         } else if (count >= 2) {

@@ -8,8 +8,14 @@
 # The reference ephemeris is compiled into the library, so the program needs no data files at
 # run time.
 set(_horizons_files "")
-foreach(_body sun mercury venus earth moon mars jupiter saturn uranus neptune pluto ulysses)
+set(_stf_planets sun mercury venus earth moon mars jupiter saturn uranus neptune pluto)
+foreach(_body ${_stf_planets} ulysses voyager-1 voyager-2 pioneer-10 new-horizons cassini juno parker-solar-probe
+              mangalyaan chandrayaan-1 chandrayaan-2 chandrayaan-3 artemis-1)
     list(APPEND _horizons_files "${_body}=${PROJECT_SOURCE_DIR}/data/horizons/${_body}.txt")
+endforeach()
+# The bodies at the starts of the missions.
+foreach(_body ${_stf_planets})
+    list(APPEND _horizons_files "missions/${_body}=${PROJECT_SOURCE_DIR}/data/horizons/missions/${_body}.txt")
 endforeach()
 stf_embed_text("${CMAKE_CURRENT_BINARY_DIR}/generated/horizons_data.hpp"
     NAMESPACE stf::embedded

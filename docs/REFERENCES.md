@@ -62,7 +62,10 @@ sources for those statements are here too.
   *Science* 371, 1046.
 - NAIF, `gm_de440.tpc` (2022-12-14): GM values of DE440.
 - NASA/JPL Horizons system, https://ssd.jpl.nasa.gov/horizons/ (data source DE441; for
-  Ulysses the trajectory of its navigation team at JPL).
+  Ulysses and the other spacecraft the trajectories of their navigation teams, as Horizons
+  names them in each file of `data/horizons/`).
+- NASA Space Science Data Coordinated Archive, https://nssdc.gsfc.nasa.gov/nmc/ : dates and
+  heights of the missions' passes (with the agencies' own pages: NASA, ESA, ISRO).
 - Park, R. S., Folkner, W. M., Williams, J. G. & Boggs, D. H. (2021). The JPL Planetary and
   Lunar Ephemerides DE440 and DE441. *Astron. J.* 161:105.
 - Perera, B. B. P. et al. (2010). The evolution of PSR J0737−3039B and a model for

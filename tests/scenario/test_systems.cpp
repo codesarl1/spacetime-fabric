@@ -119,12 +119,15 @@ double period_of(const Scenario& scenario, std::size_t body, std::size_t around)
 
 TEST_CASE("the scenarios beyond the solar system can all be built", "[scenario][systems]") {
     const auto catalogue = stf::scenario_catalogue();
-    REQUIRE(catalogue.size() == 13);
-    for (std::size_t i = 0; i < 5; ++i) {
+    REQUIRE(catalogue.size() == 26);
+    for (std::size_t i = 0; i < 4; ++i) {
         CHECK(catalogue[i].group == "Solar system");
     }
+    for (std::size_t i = 4; i < 18; ++i) {
+        CHECK(catalogue[i].group == "Spacecraft");
+    }
     for (std::size_t i = 0; i < systems.size(); ++i) {
-        const stf::ScenarioInfo& info = catalogue[5 + i];
+        const stf::ScenarioInfo& info = catalogue[18 + i];
         CAPTURE(info.key);
         CHECK(info.key == systems[i]);
         CHECK(info.group == "Stars, pulsars and black holes");

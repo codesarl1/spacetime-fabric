@@ -1,0 +1,107 @@
+API VERSION: 1.2
+API SOURCE: NASA/JPL Horizons API
+
+
+
+*******************************************************************************
+Ephemeris / API_USER Thu Dec 17 14:38:58 2026 Pasadena, USA      / Horizons
+*******************************************************************************
+Target body name: Jupiter Barycenter (5)          {source: DE441}
+Center body name: Solar System Barycenter (0)     {source: DE441}
+Center-site name: BODY CENTER
+*******************************************************************************
+Start time      : A.D. 1973-Nov-01 00:00:00.0000 TDB
+Stop  time      : A.D. 2024-Nov-01 00:00:00.0000 TDB
+Step-size       : DISCRETE TIME-LIST
+*******************************************************************************
+Center geodetic : 0.0, 0.0, 0.0                   {E-lon(deg),Lat(deg),Alt(km)}
+Center cylindric: 0.0, 0.0, 0.0                   {E-lon(deg),Dxy(km),Dz(km)}
+Center radii    : (undefined)
+Output units    : KM-S
+Calendar mode   : Mixed Julian/Gregorian
+Output type     : GEOMETRIC cartesian states
+Output format   : 2 (position and velocity)
+Reference frame : Ecliptic of J2000.0
+*******************************************************************************
+            JDTDB,            Calendar Date (TDB),                      X,                      Y,                      Z,                     VX,                     VY,                     VZ,
+**************************************************************************************************************************************************************************************************
+$$SOE
+2441987.500000000, A.D. 1973-Nov-01 00:00:00.0000,  5.418563481373723E+08, -5.285702773411100E+08, -9.961443328258634E+06,  8.968849230193975E+00,  9.962802882675343E+00, -2.419421062432101E-01,
+2443905.500000000, A.D. 1979-Feb-01 00:00:00.0000, -4.511902003725471E+08,  6.470529364055699E+08,  7.439645527037680E+06, -1.086595032560620E+01, -6.872287298404203E+00,  2.716313004285675E-01,
+2444786.500000000, A.D. 1981-Jul-01 00:00:00.0000, -7.932253194828568E+08, -1.838310807649856E+08,  1.852079531445213E+07,  2.789985442940004E+00, -1.212030798560329E+01, -1.252121883331725E-02,
+2447892.500000000, A.D. 1990-Jan-01 00:00:00.0000, -8.493794258677313E+07,  7.658919955288246E+08, -1.273520545230687E+06, -1.315691192566637E+01, -8.321078487713287E-01,  2.981521805705822E-01,
+2451405.500000000, A.D. 1999-Aug-15 00:00:00.0000,  6.779112456891685E+08,  2.956091773335279E+08, -1.640143634050947E+07, -5.386792703961911E+00,  1.258931716863164E+01,  6.845585457209413E-02,
+2456566.500000000, A.D. 2013-Oct-01 00:00:00.0000, -9.580133170760231E+07,  7.653226591505723E+08, -1.046836066270709E+06, -1.312366387021198E+01, -1.002178537781312E+00,  2.978356373170714E-01,
+2456823.500000000, A.D. 2014-Jun-15 00:00:00.0000, -3.738960402514408E+08,  6.906600681898478E+08,  5.486331339851946E+06, -1.164770219798552E+01, -5.603157855152671E+00,  2.839204671112692E-01,
+2457188.500000000, A.D. 2015-Jun-15 00:00:00.0000, -6.766988110462341E+08,  4.317965206525309E+08,  1.333764624422687E+07, -7.182126743445143E+00, -1.039936007802813E+01,  2.039212486226463E-01,
+2457572.500000000, A.D. 2016-Jul-03 00:00:00.0000, -8.124650801610191E+08,  4.389735109804353E+07,  1.798743181765239E+07, -8.566508086708929E-01, -1.242978357126652E+01,  7.082071155389702E-02,
+2458709.750000000, A.D. 2019-Aug-14 06:00:00.0000, -7.743796234934880E+07, -7.845685422406191E+08,  4.986018179454803E+06,  1.284397988199670E+01, -6.601158375750522E-01, -2.845791979853524E-01,
+2459900.500000000, A.D. 2022-Nov-17 00:00:00.0000,  7.319636687264516E+08,  1.040029734770381E+08, -1.680744775923037E+07, -1.987640379759393E+00,  1.354841580425622E+01, -1.174640844702068E-02,
+2460157.750000000, A.D. 2023-Aug-01 06:00:00.0000,  6.306356620091863E+08,  3.888302519054949E+08, -1.572223905554590E+07, -7.002623719506288E+00,  1.173788371233339E+01,  1.079696198392153E-01,
+2460615.500000000, A.D. 2024-Nov-01 00:00:00.0000,  2.245190471281118E+08,  7.223511355054306E+08, -8.019458410355091E+06, -1.262479881597088E+01,  4.500562510992360E+00,  2.638107096271869E-01,
+$$EOE
+**************************************************************************************************************************************************************************************************
+ 
+TIME
+
+  Barycentric Dynamical Time ("TDB" or T_eph) output was requested. This
+continuous coordinate time is equivalent to the relativistic proper time
+of a clock at rest in a reference frame co-moving with the solar system
+barycenter but outside the system's gravity well. It is the independent
+variable in the solar system relativistic equations of motion.
+
+  TDB runs at a uniform rate of one SI second per second and is independent
+of irregularities in Earth's rotation.
+ 
+CALENDAR SYSTEM
+
+  Mixed calendar mode was active such that calendar dates after AD 1582-Oct-15
+(if any) are in the modern Gregorian system. Dates prior to 1582-Oct-5 (if any)
+are in the Julian calendar system, which is automatically extended for dates
+prior to its adoption on 45-Jan-1 BC.  The Julian calendar is useful for
+matching historical dates. The Gregorian calendar more accurately corresponds
+to the Earth's orbital motion and seasons. A "Gregorian-only" calendar mode is
+available if such physical events are the primary interest.
+
+REFERENCE FRAME AND COORDINATES
+
+  Ecliptic at the standard reference epoch
+
+    Reference epoch: J2000.0
+    X-Y plane: adopted Earth orbital plane at the reference epoch
+               Note: IAU76 obliquity of 84381.448 arcseconds wrt ICRF X-Y plane
+    X-axis   : ICRF
+    Z-axis   : perpendicular to the X-Y plane in the directional (+ or -) sense
+               of Earth's north pole at the reference epoch.
+
+  Symbol meaning:
+
+    JDTDB    Julian Day Number, Barycentric Dynamical Time
+      X      X-component of position vector (km)
+      Y      Y-component of position vector (km)
+      Z      Z-component of position vector (km)
+      VX     X-component of velocity vector (km/sec)                           
+      VY     Y-component of velocity vector (km/sec)                           
+      VZ     Z-component of velocity vector (km/sec)                           
+
+ABERRATIONS AND CORRECTIONS
+
+ Geometric state vectors have NO corrections or aberrations applied.
+
+Computations by ...
+
+    Solar System Dynamics Group, Horizons On-Line Ephemeris System
+    4800 Oak Grove Drive, Jet Propulsion Laboratory
+    Pasadena, CA  91109   USA
+
+    General site: https://ssd.jpl.nasa.gov/
+    Mailing list: https://ssd.jpl.nasa.gov/email_list.html
+    System news : https://ssd.jpl.nasa.gov/horizons/news.html
+    User Guide  : https://ssd.jpl.nasa.gov/horizons/manual.html
+    Connect     : browser        https://ssd.jpl.nasa.gov/horizons/app.html#/x
+                  API            https://ssd-api.jpl.nasa.gov/doc/horizons.html
+                  command-line   telnet ssd.jpl.nasa.gov 6775
+                  e-mail/batch   https://ssd.jpl.nasa.gov/ftp/ssd/horizons_batch.txt
+                  scripts        https://ssd.jpl.nasa.gov/ftp/ssd/SCRIPTS
+    Inquiries   : Jon.D.Giorgini@jpl.nasa.gov
+*******************************************************************************

@@ -39,8 +39,13 @@ six steps.
 - **Draws the fabric** in three ways: as the familiar sheet, as shells in space on which
   clocks run equally slowly, and as a grid drawn in towards the masses. The effects are far
   too small to see, so they are exaggerated, and by how much is always on the screen.
-- **Comes with real systems:** the Earth and Moon, the solar system, a spacecraft, the
-  nearest stars, pulsars, and black holes, each from published measurements.
+- **Comes with real systems:** the Earth and Moon, the solar system, the nearest stars,
+  pulsars, and black holes, each from published measurements, and missions that flew:
+  Voyager 1 and 2, Pioneer 10, New Horizons, Cassini, Juno, Parker Solar Probe, Mangalyaan,
+  Chandrayaan-1, -2 and -3, Artemis I and Ulysses, started where JPL had them.
+- **Graphs anything against anything:** distance, speed, energy, eccentricity or clock
+  slowing of any body, measured from any other, against time or against each other; every
+  graph reads off its values under the mouse and zooms in on the smallest detail.
 - **Answers "what if?":** give the Moon more speed, take a planet away, add a black hole, and
   watch what happens.
 - **Works without a person:** the engine is a library for other programs, a command-line
@@ -58,6 +63,7 @@ drawing always has to choose. Each is marked:
 | What is shown | How true is it? |
 |---|---|
 | Where the bodies are and how they move | Real, to the accuracy in [Validation](#validation) |
+| Spacecraft | Real starting points; gravity alone after that, no engine firings |
 | The sheet ("gravity well") | A standard teaching picture, drawn as a graph of how slowly clocks run |
 | The shells | Standard: surfaces on which clocks run equally slowly |
 | The lattice | This program's own way of drawing a real effect |
@@ -377,6 +383,13 @@ if they grow past limits set somewhat above them.
   sunlight, which pushes the other way; the craft's own gas, from thrusters and leaks, is the
   likely cause and is not modelled ([docs/PHYSICS.md](docs/PHYSICS.md), section 10.1). The
   planets move exactly as they do without it, to the last digit.
+- **Missions** (`tests/integration/test_missions.cpp`): Voyager 1 and 2, Pioneer 10, New
+  Horizons, Cassini, Juno, Parker Solar Probe, Mangalyaan, Chandrayaan-1, -2 and -3 and
+  Artemis I, each started where JPL had it after an engine firing and moved by gravity alone,
+  pass Jupiter, Saturn, the Earth, Venus and the Moon as they did (the heights of the Earth's
+  and Venus's passes within some tens of kilometres) and stay near the flown path: the
+  Voyagers within a few million kilometres over 36 years ([docs/PHYSICS.md](docs/PHYSICS.md),
+  section 10.2).
 - Outside the solar system (`tests/integration/test_systems_validation.cpp`): the turning of
   the orbits of the Hulse–Taylor pulsar, the double pulsar and S2 comes out as measured (see
   [Stars, pulsars and black holes](docs/USER_GUIDE.md#stars-pulsars-and-black-holes)), and the pulsars keep

@@ -13,6 +13,7 @@ each one:
 | Picture | How true is it? |
 |---|---|
 | Bodies and their paths | Real positions and speeds, from the equations JPL uses for its planetary tables |
+| [Spacecraft](#spacecraft) | Real starting points from JPL; gravity alone after that, no engine firings |
 | [The sheet](#the-sheet) ("gravity well") | A standard teaching picture, drawn as a graph of how slowly clocks run. The rubber-sheet story told with it is misleading |
 | [The shells](#the-shells) | Standard: surfaces on which clocks run equally slowly |
 | [The lattice](#the-lattice) | This program's own illustration of a real effect |
@@ -385,6 +386,45 @@ What to expect of them:
   the horizon of a black hole stand still, and its well is drawn to end there. Close to a
   black hole the equations used here (one step past Newton) are no longer accurate, so the
   picture there is a sketch, not a calculation to trust.
+
+## Spacecraft
+
+Missions that flew, under the *Spacecraft* heading of the *Scenario* menu. Each starts where
+JPL's navigators had the spacecraft on a day of its flight, with the Sun, the planets, the
+Moon and Pluto where JPL's planetary tables have them that day. From there gravity alone
+moves it: **the simulation fires no engine.** So every scenario starts after the last firing
+before what it shows, and stops being the real flight at the next one: a craft that braked
+into orbit around the Moon or Mars swings past it here. The first view follows what the
+craft passes, with the trails drawn as that body sees them, and the *Graph* panel plots how
+far the craft is from it.
+
+| `--scenario` | What it shows | How close to the real flight |
+|---|---|---|
+| `voyager-1-jupiter` | Voyager 1 past Jupiter, 5 March 1979: the swing-by that sent it on to Saturn | passes as close as it did; 30 000 km off two months on |
+| `voyager-2-saturn` | Voyager 2 past Saturn, 26 August 1981, bent towards Uranus and Neptune | passes as close as it did; 50 000 km off a month on |
+| `voyagers-leaving` | Both Voyagers from 1990, leaving the solar system | a few million km off 36 years on, 25 billion km out |
+| `pioneer-10-jupiter` | Pioneer 10, the first to Jupiter, 4 December 1973 | passes as close as it did; 40 000 km off six weeks on |
+| `new-horizons-pluto` | New Horizons past Pluto and Charon, 14 July 2015 | 2 300 km off a month on |
+| `cassini-earth` | Cassini past the Earth on its way to Saturn, 18 August 1999 | within 100 km of the height it passed at |
+| `juno-earth` | Juno past the Earth on its way to Jupiter, 9 October 2013 | within a few tens of km of the height |
+| `parker-solar-probe` | Parker Solar Probe past Venus, 6 November 2024, then 6.9 million km from the Sun | within a few tens of km of the height at Venus; as near the Sun |
+| `mangalyaan-mars` | India's Mars Orbiter Mission to Mars, 2014 (it flies past here) | 3 400 km off the day before it arrived |
+| `chandrayaan-1-moon` | Chandrayaan-1, lost in 2009 and found again in 2016, around the Moon 200 km up | 700 km off a week on |
+| `chandrayaan-2-moon` | Chandrayaan-2 from the Earth to the Moon, August 2019 (it swings past here) | 1 800 km off just before it braked |
+| `chandrayaan-3-moon` | Chandrayaan-3 from the Earth to the Moon, August 2023 (it swings past here) | 250 km off just before it braked |
+| `artemis-1-moon` | Orion of Artemis I to the Moon, November 2022 (it swings past here) | 70 km off just before it fired |
+| `ulysses` | Ulysses on its orbit over the Sun's poles, from 2000 | 125 km off a month on |
+
+The differences that remain come from what is left out: small firings of thrusters along the
+way, sunlight and leaking gas pushing the craft, the planets' flattening, and moons (a planet
+with moons stands for its whole system, at the point they all circle; for Pluto and Charon
+that point lies outside Pluto). Tests hold the program to these numbers
+([PHYSICS.md, section 10.2](PHYSICS.md)).
+
+```
+spacetime_fabric --scenario voyager-1-jupiter
+spacetime_fabric --scenario chandrayaan-3-moon --trail-color speed,earth
+```
 
 ## Scenarios of your own
 

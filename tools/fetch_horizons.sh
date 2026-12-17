@@ -30,9 +30,12 @@ set -eu
 OUT=data/horizons
 EPOCHS="'2451545.0','2451575.0','2451910.25','2455197.5'"
 
+# fetch NAME ID [DIRECTORY [EPOCHS]]
 fetch() {
     name=$1
     id=$2
+    out=${3:-${OUT}}
+    epochs=${4:-${EPOCHS}}
     curl -sS -G "https://ssd.jpl.nasa.gov/api/horizons.api" \
         --max-time 120 \
         --data-urlencode "format=text" \
@@ -50,10 +53,10 @@ fetch() {
         --data-urlencode "VEC_LABELS='NO'" \
         --data-urlencode "TLIST_TYPE='JD'" \
         --data-urlencode "TIME_TYPE='TDB'" \
-        --data-urlencode "TLIST=${EPOCHS}" \
-        -o "${OUT}/${name}.txt"
-    grep -q '^\$\$SOE' "${OUT}/${name}.txt" || { echo "error: no data for ${name}" >&2; exit 1; }
-    echo "${name}: $(grep 'Target body name' "${OUT}/${name}.txt")"
+        --data-urlencode "TLIST=${epochs}" \
+        -o "${out}/${name}.txt"
+    grep -q '^\$\$SOE' "${out}/${name}.txt" || { echo "error: no data for ${name}" >&2; exit 1; }
+    echo "${name}: $(grep 'Target body name' "${out}/${name}.txt")"
     sleep 1
 }
 
@@ -72,3 +75,27 @@ fetch pluto 9
 # A spacecraft: the Ulysses probe, on an orbit over the Sun's poles (its trajectory after the
 # end of its mission, 2009-Jun-29, is JPL's prediction).
 fetch ulysses -55
+
+# The missions: each spacecraft at the start of its scenario and at the instants its course is
+# checked at, and the Sun, the planets, the Moon and Pluto at each start (in missions/). Every
+# start comes after the last burn of the engines before what the scenario shows, since the
+# simulation fires none.
+MISSIONS="'2441987.5','2443905.5','2444786.5','2447892.5','2451405.5','2456566.5','2456823.5','2457188.5','2457572.5','2458709.75','2459900.5','2460157.75','2460615.5'"
+mkdir -p "${OUT}/missions"
+for body in "sun 10" "mercury 199" "venus 299" "earth 399" "moon 301" "mars 4" "jupiter 5" "saturn 6" \
+            "uranus 7" "neptune 8" "pluto 9"; do
+    set -- ${body}
+    fetch "$1" "$2" "${OUT}/missions" "${MISSIONS}"
+done
+fetch voyager-1 -31 "${OUT}" "'2443905.5','2443964.5','2447892.5','2451545.0','2461041.5'"
+fetch voyager-2 -32 "${OUT}" "'2444786.5','2444878.5','2447892.5','2451545.0','2461041.5'"
+fetch pioneer-10 -23 "${OUT}" "'2441987.5','2442062.5'"
+fetch new-horizons -98 "${OUT}" "'2457188.5','2457249.5'"
+fetch cassini -82 "${OUT}" "'2451405.5','2451436.5'"
+fetch juno -61 "${OUT}" "'2456566.5','2456611.5'"
+fetch parker-solar-probe -96 "${OUT}" "'2460615.5','2460690.5'"
+fetch mangalyaan -3 "${OUT}" "'2456823.5','2456923.5'"
+fetch chandrayaan-1 -86 "${OUT}" "'2457572.5','2457579.5'"
+fetch chandrayaan-2 -152 "${OUT}" "'2458709.75','2458715.625'"
+fetch chandrayaan-3 -158 "${OUT}" "'2460157.75','2460162.0'"
+fetch artemis-1 -1023 "${OUT}" "'2459900.5','2459905.0'"

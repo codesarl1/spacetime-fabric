@@ -12,6 +12,7 @@
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -39,25 +40,37 @@ double pair_period(const stf::Scenario& scenario, std::size_t i, std::size_t j) 
     return 2.0 * std::numbers::pi * std::sqrt(r * r * r / (scenario.gm[i] + scenario.gm[j]));
 }
 
+std::size_t catalogue_index(std::string_view key) {
+    const auto all = stf::scenario_catalogue();
+    return static_cast<std::size_t>(std::ranges::find(all, key, &stf::ScenarioInfo::key) - all.begin());
+}
+
 } // namespace
 
 TEST_CASE("the built-in scenarios can all be built", "[scenario][scenarios]") {
-    // Those of the solar system come first (the others: test_systems.cpp).
-    const auto catalogue = stf::scenario_catalogue().first(5);
-    REQUIRE(stf::scenario_catalogue().size() == 13);
+    // Those of the solar system come first, then the spacecraft (the others: test_systems.cpp).
+    const auto catalogue = stf::scenario_catalogue().first(18);
+    REQUIRE(stf::scenario_catalogue().size() == 26);
     CHECK(catalogue[0].key == "earth-moon"); // the default
     CHECK(catalogue[1].key == "sun-earth-moon");
 
     for (const stf::ScenarioInfo& info : catalogue) {
         CAPTURE(info.key);
-        CHECK(info.group == "Solar system");
+        CHECK(info.group == (catalogue_index(info.key) < 4 ? "Solar system" : "Spacecraft"));
         const auto scenario = stf::make_scenario(info.key);
         REQUIRE(scenario.has_value());
         CHECK(scenario->key == info.key);
         CHECK(scenario->name == info.name);
         CHECK(scenario->description == info.description);
         CHECK_FALSE(scenario->description.empty());
-        CHECK(scenario->epoch_jd_tdb == epochs::j2000);
+        // The solar system and Ulysses at J2000.0; the missions on a day of their flight.
+        if (catalogue_index(info.key) < 5) {
+            CHECK(scenario->epoch_jd_tdb == epochs::j2000);
+        } else {
+            CHECK(scenario->epoch_jd_tdb > 2'441'000.0); // after 1970
+            CHECK(scenario->framed < scenario->bodies.size());
+            CHECK(std::ranges::count(scenario->bodies, stf::BodyKind::spacecraft, &stf::BodyInfo::kind) >= 1);
+        }
         CHECK(scenario->bodies.size() >= 2);
         CHECK(scenario->gm.size() == scenario->bodies.size());
         CHECK(scenario->state.size() == scenario->bodies.size());
@@ -85,9 +98,12 @@ TEST_CASE("an unknown scenario is refused and the known ones are listed", "[scen
     REQUIRE_FALSE(scenario.has_value());
     CHECK_THAT(scenario.error(), ContainsSubstring("unknown scenario 'andromeda'"));
     CHECK_THAT(scenario.error(),
-               ContainsSubstring("earth-moon, sun-earth-moon, inner-planets, solar-system, ulysses, sgr-a-star, "
-                                 "alpha-centauri, proxima, hulse-taylor, double-pulsar, gaia-bh1, "
-                                 "cygnus-x1, oj-287"));
+               ContainsSubstring("earth-moon, sun-earth-moon, inner-planets, solar-system, ulysses, "
+                                 "voyager-1-jupiter, voyager-2-saturn, voyagers-leaving, pioneer-10-jupiter, "
+                                 "new-horizons-pluto, cassini-earth, juno-earth, parker-solar-probe, "
+                                 "mangalyaan-mars, chandrayaan-1-moon, chandrayaan-2-moon, chandrayaan-3-moon, "
+                                 "artemis-1-moon, sgr-a-star, alpha-centauri, proxima, hulse-taylor, "
+                                 "double-pulsar, gaia-bh1, cygnus-x1, oj-287"));
 }
 
 TEST_CASE("the Earth-Moon scenario is centred on its own barycentre", "[scenario][scenarios]") {
@@ -118,7 +134,7 @@ TEST_CASE("the Ulysses scenario has the spacecraft as a body without mass among 
     const auto scenario = stf::make_scenario("ulysses");
     REQUIRE(scenario.has_value());
     CHECK(scenario->name == "Ulysses over the Sun's poles");
-    CHECK(stf::scenario_group("ulysses") == "Solar system");
+    CHECK(stf::scenario_group("ulysses") == "Spacecraft");
     CHECK_THAT(scenario->source, ContainsSubstring("JPL Horizons"));
     CHECK_THAT(scenario->source, ContainsSubstring("no mass"));
     REQUIRE(scenario->bodies.size() == 4);

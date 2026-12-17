@@ -75,7 +75,7 @@ TEST_CASE("the body catalogue is complete and consistent", "[scenario][catalogue
 TEST_CASE("the spacecraft are bodies without mass, apart from the catalogue of bodies",
           "[scenario][catalogue][spacecraft]") {
     const auto craft = stf::spacecraft_catalogue();
-    REQUIRE(craft.size() == 1);
+    REQUIRE(craft.size() == 13);
     const stf::BodyInfo& ulysses = craft.front();
     CHECK(ulysses.key == "ulysses");
     CHECK(ulysses.name == "Ulysses");
@@ -158,7 +158,8 @@ TEST_CASE("every body has a reference ephemeris from JPL at the four epochs", "[
         REQUIRE(table != nullptr);
         CHECK(table->target_id == body.horizons_id);
         CHECK(table->source == "DE441");
-        REQUIRE(table->records.size() == 4);
+        // And at the start of each mission (in data/horizons/missions/).
+        REQUIRE(table->records.size() == 4 + 13);
         for (const double jd :
              {epochs::j2000, epochs::j2000_plus_30_days, epochs::j2000_plus_1_year, epochs::j2000_plus_10_years}) {
             CHECK(table->at(jd) != nullptr);
@@ -234,5 +235,27 @@ TEST_CASE("the reference ephemeris describes the solar system we know", "[scenar
         CHECK(stf::reference_ephemeris("sun")->at(epochs::j2000)->position.norm() > 1.0e6 * km);
         CHECK(result.barycenter().norm() < 500.0 * km);
         CHECK(result.barycenter_velocity().norm() < 1.0e-3);
+    }
+}
+
+TEST_CASE("every spacecraft has no mass and a path of its own from JPL", "[scenario][catalogue][spacecraft]") {
+    const auto craft = stf::spacecraft_catalogue();
+    for (std::size_t i = 0; i < craft.size(); ++i) {
+        const stf::BodyInfo& one = craft[i];
+        CAPTURE(one.key);
+        CHECK(one.kind == stf::BodyKind::spacecraft);
+        CHECK(one.gm == 0.0);
+        CHECK(one.radius > 0.0);
+        CHECK(one.radius < 15.0); // half the largest size: none is 30 m across
+        CHECK(stf::find_body(one.key) == &one);
+        const stf::EphemerisTable* table = stf::reference_ephemeris(one.key);
+        REQUIRE(table != nullptr);
+        CHECK(table->target_id == one.horizons_id);
+        CHECK(table->source != "DE441");   // its navigators' trajectory, not the planets' tables
+        CHECK(table->records.size() >= 2); // a start and a check
+        for (std::size_t j = 0; j < i; ++j) {
+            CHECK(craft[j].key != one.key);
+            CHECK(craft[j].horizons_id != one.horizons_id);
+        }
     }
 }

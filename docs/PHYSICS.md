@@ -23,7 +23,7 @@ Contents: [Conventions](#1-conventions) · [Constants and data](#2-constants-and
 [Motion](#3-motion) · [Integration](#4-integration) · [Conserved quantities](#5-conserved-quantities) ·
 [Clocks](#6-clocks) · [The metric](#7-the-metric) · [The sheet](#8-what-is-drawn-the-sheet) ·
 [The shells](#81-the-shells) · [The lattice](#9-what-is-drawn-the-lattice) ·
-[Validation](#10-validation) · [A spacecraft](#101-a-spacecraft-ulysses) ·
+[Validation](#10-validation) · [A spacecraft](#101-a-spacecraft-ulysses) · [Missions](#102-missions) ·
 [Not modelled](#11-not-modelled) · [Keeping this current](#12-keeping-this-current) ·
 [References](#13-references)
 
@@ -734,6 +734,49 @@ the real craft sunwards, a ten-thousandth of the Sun's pull at that distance. Be
   of 370 kg ends within a centimetre of the one without mass.
 - The state JPL gives for 2010 is not compared with: by then its trajectory is a prediction.
 
+### 10.2 Missions
+
+Measured by `tests/integration/test_missions.cpp`. Each mission scenario starts from JPL
+Horizons' state of the craft (its navigators' reconstructed trajectory) and the planets'
+states (DE441) on one day, and is run with the program's own step control (section 4),
+relativity on, to a later day on which its position is compared with JPL's again. Every
+start is after the craft's last engine firing before the event shown; the firings after it
+are not made. "Nearest" is the least distance between the centres among the steps, which are
+short there; the real one is the published height of the pass plus the radius.
+
+| Scenario | Start (TDB) | Compared on | Off by | Nearest here | Nearest, flown |
+|---|---|---|--:|--:|--:|
+| `voyager-1-jupiter` | 1979-02-01 | 1979-04-01 | 29 123 km | 348 549 km | 348 890 km |
+| `voyager-2-saturn` | 1981-07-01 | 1981-10-01 | 49 050 km | 160 343 km | 161 000 km |
+| `voyagers-leaving`, Voyager 1 | 1990-01-01 | 2000-01-01 | 181 791 km | | |
+| `voyagers-leaving`, Voyager 2 | 1990-01-01 | 2000-01-01 | 43 547 km | | |
+| `pioneer-10-jupiter` | 1973-11-01 | 1974-01-15 | 38 325 km | 202 246 km | about 204 000 km |
+| `new-horizons-pluto` | 2015-06-15 | 2015-08-15 | 2 341 km | 15 490 km from Pluto and Charon's barycentre | 13 690 km from Pluto's centre |
+| `cassini-earth` | 1999-08-15 | 1999-09-15 | 112 692 km | 7 464 km | 7 542 km |
+| `juno-earth` | 2013-10-01 | 2013-11-15 | 44 855 km | 6 950 km | 6 930 km |
+| `parker-solar-probe` (Venus) | 2024-11-01 | 2025-01-15 | 28 460 km | 6 413 km | about 6 430 km |
+| `mangalyaan-mars` | 2014-06-15 | 2014-09-23 | 3 385 km | | |
+| `chandrayaan-1-moon` | 2016-07-03 | 2016-07-10 | 661 km | 1 933 km | about 1 940 km |
+| `chandrayaan-2-moon` | 2019-08-14 06:00 | 2019-08-20 03:00 | 1 822 km | | |
+| `chandrayaan-3-moon` | 2023-08-01 06:00 | 2023-08-05 12:00 | 235 km | | |
+| `artemis-1-moon` | 2022-11-17 | 2022-11-21 12:00 | 72 km | | |
+
+Run on to 2026-01-01, the Voyagers are 2.4 million km (Voyager 1) and 1.4 million km
+(Voyager 2) from JPL's positions, some 25 and 21 billion km from the Sun: 1 part in 10 000.
+Parker Solar Probe comes within 6.86 million km of the Sun's centre on 24 December 2024 here.
+
+- **Where the differences come from** has not been taken apart here: thruster firings too
+  small to be called manoeuvres, sunlight and gas (section 10.1 measures such a push on
+  Ulysses), the planets' flattening, and moons, which matter most where a craft passes
+  between them (Voyager 1 passed inside Io's orbit). A craft that passes close to a planet
+  turns a small error before the pass into a larger one after it.
+- **The heights of the passes** come out within some tens of kilometres for the Earth and
+  Venus, where the pass is a few days after the start. Where the start is weeks before, the
+  difference grows with the time.
+- **The limits in the test** are these numbers with about half again as much room; they
+  catch a change in how bodies without mass are moved or how the step is shortened near a
+  body.
+
 ## 11. Not modelled
 
 In order of size.
@@ -748,6 +791,7 @@ In order of size.
 | Second post-Newtonian order | 10⁻¹⁶ of the Newtonian acceleration in the solar system; under 10⁻¹⁰ for the pulsars, 5 × 10⁻⁷ for S2 at its closest, 0.6 % for OJ 287 | (v/c)⁴; section 2.1 has what it does to each of those systems. |
 | Gravitational radiation | none measurable in the solar system; the Hulse–Taylor pair comes 3.5 m closer a year, the double pulsar 7 mm a day | Nothing visible in a run of years. Needs 2.5PN radiation reaction. |
 | Spin, tides and gas in the systems of section 2.1 | Cygnus X-1's star nearly fills the region its own gravity holds; OJ 287's larger hole spins | Every body is a point there too. |
+| Engine firings of spacecraft | — | None is made: each mission scenario starts after one and its flight differs from the real one from the next (section 10.2). |
 | Sizes of bodies in the motion | — | Bodies are points. The simulation stops where two touch (section 4): what a collision does is not modelled, nor that a body held together by its own gravity is pulled apart before it gets there (inside the Roche limit, about 2.4 radii of the heavier body for equal densities). |
 | Light | — | No light rays, lensing or Shapiro delay yet; pictures are drawn as if light were instantaneous. |
 | Non-gravitational forces | Planets: none that matters. **A spacecraft: 3.6 × 10⁻⁸ m/s² for Ulysses, which is 125 km after a month and 21 000 km after a year** | Sunlight, heat given off unevenly, thrusters and leaking gas. For a craft of a few hundred kilograms these are the largest thing left out by far: section 10.1. A spacecraft here is a body without mass in free fall, and a manoeuvre is not something a scenario can hold yet. |
@@ -762,7 +806,7 @@ When one of these changes, the places to update are:
 
 | If | Then |
 |---|---|
-| JPL revises the trajectory of a spacecraft (Horizons says when its file was made) | `tools/fetch_horizons.sh`, commit the file, and measure section 10.1 again: its numbers and the limits in `tests/integration/test_ulysses.cpp` are of the trajectory downloaded on 2026-12-15. |
+| JPL revises the trajectory of a spacecraft (Horizons says when its file was made) | `tools/fetch_horizons.sh`, commit the file, and measure sections 10.1 and 10.2 again: their numbers and the limits in `tests/integration/test_ulysses.cpp` and `test_missions.cpp` are of the trajectory downloaded on 2026-12-15. |
 | JPL releases a new planetary ephemeris (after DE440/DE441) | New GM values in `src/core/constants.cppm` (and the expected values in `tests/scenario/test_catalogue.cpp`); run `tools/fetch_horizons.sh` and commit the new `data/horizons/`; re-run the release tests and update the validation tables here and in the README; check whether the dynamical model of the new ephemeris changed (its paper's section on equations of motion). |
 | CODATA adjusts G | `stf::constants::G`. Display only. |
 | The IAU revises a resolution used here (reference systems, L_C, nominal radii) | Sections 1, 6, 7 and the constants. |

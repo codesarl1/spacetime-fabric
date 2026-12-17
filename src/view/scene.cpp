@@ -174,10 +174,19 @@ ViewSettings default_settings(const Scenario& scenario) {
     ViewSettings settings;
     settings.focus_body = barycenter;
     double heaviest = 0.0;
-    for (std::size_t i = 0; i < scenario.gm.size(); ++i) {
+    // The heaviest of the bodies the first view takes in.
+    const std::size_t framed = scenario.framed > 0 ? std::min(scenario.framed, scenario.gm.size()) : scenario.gm.size();
+    for (std::size_t i = 0; i < framed; ++i) {
         if (scenario.gm[i] > heaviest) {
             heaviest = scenario.gm[i];
             settings.focus_body = static_cast<int>(i);
+        }
+    }
+    // A spacecraft passing a body: its path is clearest as that body sees it, the bend of the
+    // pass not drawn out along the body's own way around the Sun.
+    for (std::size_t i = 0; i < framed && scenario.framed > 0; ++i) {
+        if (scenario.bodies.size() == scenario.gm.size() && scenario.bodies[i].kind == BodyKind::spacecraft) {
+            settings.trail_frame = settings.focus_body;
         }
     }
     const OrbitChoice orbit = default_orbit(scenario.gm, scenario.state);

@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <functional>
 #include <numbers>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -711,7 +712,14 @@ TEST_CASE("every scenario has shells, from every body and from the barycentre", 
                 // much further away, what is left of the others' field is more than the
                 // body's own wherever it could be seen, no shell closes around it, and none
                 // is drawn.
-                const bool first_view = !every_body && focus == stf::view::default_settings(scenario).focus_body;
+                // (Not where the first view has to take in a spacecraft still days or weeks
+                // from the body it will pass: the view is then many times wider than the
+                // region the body's own field holds sway over.)
+                const bool approaching = std::ranges::any_of(
+                    std::span(scenario.bodies).first(scenario.framed),
+                    [](const stf::BodyInfo& body) { return body.kind == stf::BodyKind::spacecraft; });
+                const bool first_view =
+                    !every_body && !approaching && focus == stf::view::default_settings(scenario).focus_body;
                 if (frame == FieldFrame::barycentric || focus < 0 || first_view) {
                     CHECK(plan.levels.size() >= 2);
                     CHECK(corners > 1000);
