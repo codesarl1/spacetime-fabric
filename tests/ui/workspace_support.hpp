@@ -63,6 +63,10 @@ struct Application {
         Window() {
             REQUIRE(glfwInit() == GLFW_TRUE);
             glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+            // Shown without being given the focus: a test must not take the keyboard from whatever a
+            // person is doing meanwhile (on macOS a focused window brings its program to the front).
+            glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
+            glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
             handle = glfwCreateWindow(units_wide, units_high, "Spacetime Fabric interface test", nullptr, nullptr);
             REQUIRE(handle != nullptr);
             ImGui::CreateContext();

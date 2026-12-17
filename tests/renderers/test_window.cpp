@@ -35,6 +35,10 @@ struct WindowFixture {
     WindowFixture() {
         REQUIRE(glfwInit() == GLFW_TRUE);
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+        // Shown without being given the focus: a test must not take the keyboard from whatever a
+        // person is doing meanwhile (on macOS a focused window brings its program to the front).
+        glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
+        glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
         window = glfwCreateWindow(units_wide, units_high, "Spacetime Fabric renderer test", nullptr, nullptr);
         REQUIRE(window != nullptr);
         ImGui::CreateContext();

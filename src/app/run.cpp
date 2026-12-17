@@ -59,6 +59,13 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
         return 1;
     }
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API); // the renderer owns the surface, not GLFW
+    // A run of so many frames or seconds is a program's or a test's: its window is shown
+    // without taking the focus from what a person is doing meanwhile (on macOS a focused
+    // window brings its program to the front).
+    if (options.frames || options.run_for) {
+        glfwWindowHint(GLFW_FOCUSED, GLFW_FALSE);
+        glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
+    }
     const std::string title = std::format("Spacetime Fabric {}", stf::version());
     GLFWwindow* window = glfwCreateWindow(1440, 900, title.c_str(), nullptr, nullptr);
     if (window == nullptr) {
