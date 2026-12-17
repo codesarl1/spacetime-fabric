@@ -52,23 +52,26 @@ void main()
 	{
 		strength = u_lattice[1].y;
 	}
+	// (No early return: for Direct3D, bgfx makes main a function that returns its outputs.)
 	if (strength <= 0.0 || (length(a) >= 1.0 && length(b) >= 1.0))
 	{
 		gl_Position = for_this_api(vec4(2.0, 2.0, 2.0, 1.0)); // outside the picture
 		v_color0 = vec4_splat(0.0);
-		return;
 	}
+	else
+	{
+		vec3 start_place;
+		vec4 start_color;
+		lattice_end(a, strength, start_place, start_color);
+		vec3 end_place;
+		vec4 end_color;
+		lattice_end(b, strength, end_place, end_color);
 
-	vec3 start_place;
-	vec4 start_color;
-	lattice_end(a, strength, start_place, start_color);
-	vec3 end_place;
-	vec4 end_color;
-	lattice_end(b, strength, end_place, end_color);
-
-	vec4 clip;
-	vec4 color;
-	line_corner(int(gl_VertexID), start_place, start_color, end_place, end_color, 0.0, u_lattice[1].z, clip, color);
-	gl_Position = for_this_api(clip);
-	v_color0 = color;
+		vec4 clip;
+		vec4 color;
+		line_corner(int(gl_VertexID), start_place, start_color, end_place, end_color, 0.0, u_lattice[1].z, clip,
+		            color);
+		gl_Position = for_this_api(clip);
+		v_color0 = color;
+	}
 }
