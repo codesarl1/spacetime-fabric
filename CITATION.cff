@@ -10,6 +10,7 @@ authors:
   - given-names: Jaydeep
     family-names: Saravaiya
 version: 0.1.0
+date-released: 2026-12-19
 license: MPL-2.0
 repository-code: "https://github.com/codesarl1/spacetime-fabric"
 keywords:

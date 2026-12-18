@@ -7,7 +7,9 @@ change the C interface, the commands and the CMake package.
 
 ## [Unreleased]
 
-The first public version, 0.1.0.
+## [0.1.0] - 2026-12-19
+
+The first public version.
 
 ### Added
 
@@ -15,6 +17,13 @@ The first public version, 0.1.0.
   (Einstein–Infeld–Hoffmann, with the PPN parameters β and γ), or Newton's law for comparison,
   integrated by implicit Gauss–Legendre Runge–Kutta methods of order 4, 6 and 8. Conserved
   quantities, clock rates, the metric and the tidal curvature anywhere.
+- **The shapes of the bodies:** the pull of the Earth's equatorial bulge and of the rest of its
+  shape that is the same all round its axis (the zonal harmonics J2 to J5, about an axis that
+  precesses and nods as in JPL's DE440), and of the Sun's flattening (J2); each body is pulled
+  back in return. Over ten years they bring the Moon from 195 km off JPL's ephemeris to 7 km.
+  Effects beyond point masses can be left out of a build (`STF_EFFECTS`) and switched off
+  while the program runs (the Simulation panel, `stf run --effects`, `simulation_set`,
+  `stf_set_effect`).
 - **Validation** against JPL: the solar system from JPL Horizons at J2000.0 against the DE441
   ephemeris over 30 days, a year and ten years; Mercury's perihelion advance; Earth's clock
   rate against the IAU's L_C; the Ulysses spacecraft against the path it was tracked on.
@@ -56,4 +65,5 @@ The first public version, 0.1.0.
   that says which pictures are standard science, which are this program's own illustrations,
   and what is not proven.
 
-[Unreleased]: https://github.com/codesarl1/spacetime-fabric/commits/main
+[Unreleased]: https://github.com/codesarl1/spacetime-fabric/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/codesarl1/spacetime-fabric/releases/tag/v0.1.0
