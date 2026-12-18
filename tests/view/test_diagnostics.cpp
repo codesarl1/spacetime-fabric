@@ -269,11 +269,13 @@ TEST_CASE("in the simulation, relativity turns the Moon's orbit as predicted and
     // The Earth and the Moon alone. General relativity turns the periapsis of their orbit by
     // 6 pi G (M + m) / (c^2 a (1 - e^2)) every orbit: 0.00004 arcseconds. The orbit through
     // the present state also swings a little within each orbit, so the turn is read after
-    // whole orbits.
+    // whole orbits. Point masses: the Earth's shape turns the orbit ten thousand times
+    // faster.
     const bool relativistic = GENERATE(true, false);
     CAPTURE(relativistic);
     stf::Simulation simulation(*stf::make_scenario("earth-moon"),
                                {.model = relativistic ? stf::GravityModel::relativistic : stf::GravityModel::newtonian,
+                                .effects = {},
                                 .history_capacity = 4096,
                                 .history_stride = 1});
     const int earth = index_of(simulation.scenario(), "earth");

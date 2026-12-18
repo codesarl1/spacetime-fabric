@@ -21,6 +21,9 @@ option(STF_BUNDLE_SOFTWARE_RENDERER
 set(STF_FONTS "plex;b612" CACHE STRING
     "Typefaces compiled into the interface: a ;-list of 'plex' (IBM Plex Sans) and 'b612' (B612), the first being the default; or 'none' for Dear ImGui's built-in one alone")
 
+set(STF_EFFECTS "figures" CACHE STRING
+    "What the motion can take into account beyond point masses, compiled in: a ;-list of 'figures' (the shapes of the Earth and the Sun), or 'none' for point masses alone")
+
 set(STF_SIMD "eigen" CACHE STRING "Kernel implementation the application uses by default")
 set_property(CACHE STF_SIMD PROPERTY STRINGS scalar eigen highway xsimd)
 option(STF_ENABLE_HIGHWAY "Also build the Google Highway kernel variant" OFF)
@@ -112,6 +115,20 @@ else()
     endforeach()
 endif()
 
+# Effects beyond point masses -> STF_EFFECT_LIST (possibly empty).
+string(TOLOWER "${STF_EFFECTS}" _stf_effects)
+if(_stf_effects STREQUAL "none" OR _stf_effects STREQUAL "")
+    set(STF_EFFECT_LIST "")
+else()
+    set(STF_EFFECT_LIST ${_stf_effects})
+    list(REMOVE_DUPLICATES STF_EFFECT_LIST)
+    foreach(_effect IN LISTS STF_EFFECT_LIST)
+        if(NOT _effect MATCHES "^(figures)$")
+            message(FATAL_ERROR "STF_EFFECTS: unknown effect '${_effect}' (expected figures or none)")
+        endif()
+    endforeach()
+endif()
+
 # SIMD: selecting a library variant as the default implies building it.
 if(NOT STF_SIMD MATCHES "^(scalar|eigen|highway|xsimd)$")
     message(FATAL_ERROR "STF_SIMD must be scalar, eigen, highway or xsimd, got '${STF_SIMD}'")
@@ -151,6 +168,11 @@ function(stf_print_configuration)
         endif()
         message(STATUS "  typefaces       : ${_fonts}")
     endif()
+    list(JOIN STF_EFFECT_LIST ", " _effects)
+    if(NOT _effects)
+        set(_effects "none (point masses alone)")
+    endif()
+    message(STATUS "  effects         : ${_effects}")
     message(STATUS "  SIMD default    : ${STF_SIMD} (highway=${STF_ENABLE_HIGHWAY}, xsimd=${STF_ENABLE_XSIMD})")
     message(STATUS "  automation      : ${STF_AUTOMATION}")
     message(STATUS "  static runtime  : ${STF_STATIC_RUNTIME}")

@@ -81,6 +81,11 @@ TEST_CASE("a scenario written as text is read back to the same numbers, bit for 
     scenario.suggested_step = 1.0 / 3.0;
     scenario.epoch_jd_tdb = 2451545.0 + 1.0 / 7.0;
     scenario.state.velocity.set(1, Vec3(1.0 / 3.0, -2.0e-300, 1.7976931348623157e308));
+    // A shape about a fixed axis, written as given (not made a unit vector).
+    scenario.bodies[1].figure = {.radius = 1.0 / 3.0,
+                                 .zonal = {1.0 / 7.0, -2.0e-300, 0.0},
+                                 .pole_model = stf::PoleModel::fixed,
+                                 .pole = Vec3(1.0 / 3.0, -0.5, 2.0)};
 
     const std::string text = stf::format_scenario(scenario);
     const auto read = stf::parse_scenario(text);
@@ -103,6 +108,16 @@ TEST_CASE("a scenario written as text is read back to the same numbers, bit for 
         CHECK(read->bodies[i].color == scenario.bodies[i].color);
         CHECK(read->state.position[i] == scenario.state.position[i]);
         CHECK(read->state.velocity[i] == scenario.state.velocity[i]);
+        const stf::Figure& figure = scenario.bodies[i].figure;
+        CHECK(read->bodies[i].figure.empty() == figure.empty());
+        if (!figure.empty()) {
+            CHECK(read->bodies[i].figure.radius == figure.radius);
+            CHECK(read->bodies[i].figure.zonal == figure.zonal);
+            CHECK(read->bodies[i].figure.pole_model == figure.pole_model);
+            if (figure.pole_model == stf::PoleModel::fixed) {
+                CHECK(read->bodies[i].figure.pole == figure.pole);
+            }
+        }
     }
     // Written again, the text is the same.
     CHECK(stf::format_scenario(*read) == text);
@@ -224,6 +239,17 @@ TEST_CASE("what is wrong with a scenario's text is said with its line", "[scenar
     CHECK(error_of(with(two_bodies, "velocity = 0 3.0e4 -1.5", "velocity = 0, 3.0e4, -1.5")) ==
           "line 20: velocity needs three numbers, got '0, 3.0e4, -1.5'");
     CHECK(error_of(with(two_bodies, "radius = 5.0e8", "mass = 5.0e8")) == "line 12: a body has no 'mass'");
+    // A shape needs its radius and at least J2; its axis, a direction.
+    CHECK(error_of(with(two_bodies, "radius = 5.0e8", "figure = 6.4e6")) ==
+          "line 12: figure needs a radius above zero and at least one zonal harmonic, got '6.4e6'");
+    CHECK(error_of(with(two_bodies, "radius = 5.0e8", "figure = 0 1e-3")) ==
+          "line 12: figure needs a radius above zero and at least one zonal harmonic, got '0 1e-3'");
+    CHECK(error_of(with(two_bodies, "radius = 5.0e8", "figure = 6.4e6 flat")) ==
+          "line 12: figure needs a radius above zero and at least one zonal harmonic, got '6.4e6 flat'");
+    CHECK(error_of(with(two_bodies, "radius = 5.0e8", "pole = 0 0 0")) ==
+          "line 12: pole needs 'earth' or three numbers, not all zero, got '0 0 0'");
+    CHECK(error_of(with(two_bodies, "radius = 5.0e8", "pole = north")) ==
+          "line 12: pole needs 'earth' or three numbers, not all zero, got 'north'");
     // A body has to say how heavy it is, where it is and how it moves.
     CHECK(error_of(without(two_bodies, "gm = 1.0e20\n")) == "line 7: the body has no gm");
     CHECK(error_of(without(two_bodies, "position = 0 0 0\n")) == "line 7: the body has no position");

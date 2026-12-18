@@ -9,6 +9,7 @@ module;
 
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 export module stf.dynamics:forces;
@@ -33,10 +34,66 @@ public:
     /// outside the model.
     virtual void accelerations(std::span<const double> gm, const State& state, Vec3Array& out) = 0;
 
+    /// The instant the next accelerations are for [s since time zero, the scenario's epoch].
+    /// The integrators set it before each evaluation; laws of point masses do not depend on
+    /// it, but the shape of a body turns with time.
+    void set_time(double seconds) noexcept { time_ = seconds; }
+    [[nodiscard]] double time() const noexcept { return time_; }
+
 protected:
     ForceModel() = default;
     ForceModel(const ForceModel&) = default;
     ForceModel& operator=(const ForceModel&) = default;
+
+private:
+    double time_ = 0.0;
+};
+
+/// An acceleration of the bodies beyond the pull of point masses, added to that of a law of
+/// gravity: the shapes of the bodies, say. Each is a separate model that can be left out.
+/// It depends on the state and the time alone and changes nothing in itself, so that one
+/// can serve several simulations, also on several threads.
+class Perturbation {
+public:
+    virtual ~Perturbation() = default;
+
+    [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+
+    /// Adds the accelerations [m/s^2] this gives the bodies at `time` [s since time zero] to
+    /// `acceleration`.
+    virtual void add(std::span<const double> gm, const State& state, double time, Vec3Array& acceleration) const = 0;
+
+    /// The potential energy it adds, times G [m^5/s^4], for the conserved energy; zero for
+    /// one that has none.
+    [[nodiscard]] virtual double energy(std::span<const double> /*gm*/, const State& /*state*/, double /*time*/) const {
+        return 0.0;
+    }
+
+protected:
+    Perturbation() = default;
+    Perturbation(const Perturbation&) = default;
+    Perturbation& operator=(const Perturbation&) = default;
+};
+
+/// A law of gravity with perturbations added to it. Neither is owned: both must outlive this.
+class PerturbedGravity final : public ForceModel {
+public:
+    explicit PerturbedGravity(ForceModel& law) : law_(&law) {}
+
+    [[nodiscard]] std::string_view name() const noexcept override { return law_->name(); }
+    void accelerations(std::span<const double> gm, const State& state, Vec3Array& out) override;
+
+    void set_law(ForceModel& law) noexcept { law_ = &law; }
+    [[nodiscard]] ForceModel& law() const noexcept { return *law_; }
+    /// The perturbations, in the order they are added.
+    void set_perturbations(std::vector<const Perturbation*> perturbations) {
+        perturbations_ = std::move(perturbations);
+    }
+    [[nodiscard]] std::span<const Perturbation* const> perturbations() const noexcept { return perturbations_; }
+
+private:
+    ForceModel* law_;
+    std::vector<const Perturbation*> perturbations_;
 };
 
 /// Newton's law of gravitation between point masses.

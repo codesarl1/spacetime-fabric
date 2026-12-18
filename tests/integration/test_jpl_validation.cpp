@@ -11,18 +11,26 @@
 // this project's equations of motion and integrator, and compared with where JPL says the
 // bodies are 30 days, one year and ten years later (data/horizons/, ephemeris DE441).
 //
-// JPL fits the same relativistic point-mass equations to observations, but adds effects this
-// project does not model yet. Their sizes explain the differences found here:
+// JPL fits the same relativistic point-mass equations to observations, and adds more. Runs are
+// made three ways: with relativity's point masses, with Newton's, and with relativity's and the
+// shapes of the Earth and the Sun (the effect "figures"). What the JPL model has beyond those,
+// and its size here:
 //
-//   - 343 asteroids and the Kuiper belt. Ceres alone makes the Sun circle a point 0.2 km from
-//     its centre every 4.6 years; without the asteroids the whole inner system drifts instead.
-//     Expected: about 0.2 km after a year and 3 km after ten, the same for every body.
-//   - The Earth's oblateness (J2) turns the Moon's orbit by about 1e-7 radians a day.
-//     Expected: 1 to 2 km in the Moon's position after a month, 20 km after a year.
-//   - The Sun's oblateness: about 6 m for Mercury after a month.
+//   - The shapes, in the runs of point masses. The Earth's oblateness (J2) turns the Moon's
+//     orbit by about 1e-7 radians a day: 1 to 2 km in the Moon's position after a month,
+//     20 km after a year. The Sun's oblateness: about 6 m for Mercury after a month.
+//   - 343 asteroids and the Kuiper belt, in every run. Ceres alone makes the Sun circle a point
+//     0.2 km from its centre every 4.6 years; without the asteroids the whole inner system
+//     drifts instead. Expected: about 0.2 km after a year and 3 km after ten, the same for
+//     every body.
+//   - The Moon's own shape and the tides the Moon raises on the Earth, in every run. The tides
+//     slow the Moon's orbit (it moves 3.8 cm a year further out): some hundreds of metres in
+//     the Moon's position after ten years. The Moon's shape does a hundredth of what the
+//     Earth's does to the Moon's orbit.
 //
 // What the comparison does establish is that the relativistic terms are right: leaving them
-// out makes the inner planets miss by hundreds of times more.
+// out makes the inner planets miss by hundreds of times more. And that the shapes are: with
+// them the Moon ends up some thirty to sixty times closer to where JPL has it.
 //
 // Tests tagged [long] cover ten years and more; they run in optimised builds only.
 
@@ -37,6 +45,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <numbers>
 #include <span>
 #include <string>
@@ -72,18 +81,54 @@ constexpr std::size_t mars = 5;
 // even when the step is doubled.
 constexpr double validation_step = 6.0 * hour;
 
-enum class Model { relativity, newton };
+// Relativity's point masses, Newton's, or relativity's with the shapes of the bodies.
+enum class Model { relativity, newton, shapes };
+
+// Those this build can run: the shapes only where the effect "figures" is compiled in.
+#if STF_HAVE_EFFECT_FIGURES
+constexpr std::array models = {Model::relativity, Model::newton, Model::shapes};
+#else
+constexpr std::array models = {Model::relativity, Model::newton};
+#endif
 
 // The force model and the matching definition of the conserved quantities.
 struct Physics {
     stf::PostNewtonianGravity relativity{{}, stf::constants::c, &stf::kernels::reference()};
     stf::NewtonianGravity newton{&stf::kernels::reference()};
+    std::unique_ptr<stf::Perturbation> figures;
+    stf::PerturbedGravity with_figures{relativity};
     Model model;
 
-    explicit Physics(Model which) : model(which) {}
-    stf::ForceModel& force() { return model == Model::relativity ? static_cast<stf::ForceModel&>(relativity) : newton; }
-    [[nodiscard]] stf::Invariants invariants(const stf::Scenario& scenario) const {
-        return stf::invariants(scenario.gm, scenario.state, {}, model == Model::relativity ? inverse_c2 : 0.0);
+    Physics(Model which, const stf::Scenario& scenario) : model(which) {
+        if (which == Model::shapes) {
+            std::vector<stf::Figure> shapes;
+            for (const stf::BodyInfo& body : scenario.bodies) {
+                shapes.push_back(body.figure);
+            }
+            figures = stf::make_perturbation(stf::Effect::figures,
+                                             {.figures = shapes, .epoch_jd_tdb = scenario.epoch_jd_tdb});
+            REQUIRE(figures != nullptr);
+            with_figures.set_perturbations({figures.get()});
+        }
+    }
+    stf::ForceModel& force() {
+        switch (model) {
+        case Model::newton:
+            return newton;
+        case Model::shapes:
+            return with_figures;
+        case Model::relativity:
+            break;
+        }
+        return relativity;
+    }
+    [[nodiscard]] stf::Invariants invariants(const stf::Scenario& scenario, double time) const {
+        stf::Invariants result =
+            stf::invariants(scenario.gm, scenario.state, {}, model == Model::newton ? 0.0 : inverse_c2);
+        if (figures) {
+            result.energy += figures->energy(scenario.gm, scenario.state, time);
+        }
+        return result;
     }
 };
 
@@ -101,14 +146,14 @@ struct Record {
 // `earth_index` may be npos when the Earth's clock is of no interest.
 Record propagate(stf::Scenario scenario, double to_jd, Model model, double wanted_step,
                  std::size_t earth_index = std::string_view::npos, long check_every = 1) {
-    Physics physics(model);
+    Physics physics(model, scenario);
     stf::GaussLegendre integrator(4);
 
     const double duration = (to_jd - scenario.epoch_jd_tdb) * stf::constants::day;
     const long steps = std::lround(std::ceil(duration / wanted_step));
     const double dt = duration / static_cast<double>(steps);
 
-    const stf::Invariants initial = physics.invariants(scenario);
+    const stf::Invariants initial = physics.invariants(scenario, 0.0);
     double momentum_scale = 0.0;
     for (std::size_t i = 0; i < scenario.gm.size(); ++i) {
         momentum_scale += scenario.gm[i] * scenario.state.velocity[i].norm();
@@ -125,7 +170,8 @@ Record propagate(stf::Scenario scenario, double to_jd, Model model, double wante
     double previous_clock = track_clock ? earth_clock() : 0.0;
 
     for (long i = 1; i <= steps; ++i) {
-        const stf::StepResult result = integrator.step(physics.force(), scenario.gm, scenario.state, dt);
+        const stf::StepResult result =
+            integrator.step(physics.force(), scenario.gm, scenario.state, dt, dt * static_cast<double>(i - 1));
         if (!result.converged) {
             FAIL("the integrator did not converge at step " << i);
         }
@@ -135,7 +181,7 @@ Record propagate(stf::Scenario scenario, double to_jd, Model model, double wante
             previous_clock = clock;
         }
         if (i % check_every == 0 || i == steps) {
-            const stf::Invariants now = physics.invariants(scenario);
+            const stf::Invariants now = physics.invariants(scenario, dt * static_cast<double>(i));
             const Vec3 expected_barycenter =
                 initial.barycenter() + initial.barycenter_velocity() * (dt * static_cast<double>(i));
             record.energy_drift =
@@ -168,9 +214,9 @@ struct YearRun {
 };
 
 const YearRun& year_run(Model model) {
-    static const std::array<YearRun, 2> runs = [] {
-        std::array<YearRun, 2> result;
-        for (const Model which : {Model::relativity, Model::newton}) {
+    static const std::array<YearRun, 3> runs = [] {
+        std::array<YearRun, 3> result;
+        for (const Model which : models) {
             YearRun& run = result[static_cast<std::size_t>(which)];
             run.month = propagate(solar_system_at_j2000(), epochs::j2000_plus_30_days, which, validation_step, earth);
             run.year = propagate(solar_system_at_j2000(), epochs::j2000_plus_1_year, which, validation_step, earth);
@@ -182,9 +228,9 @@ const YearRun& year_run(Model model) {
 
 // The same for ten years.
 const Record& decade_run(Model model) {
-    static const std::array<Record, 2> runs = [] {
-        std::array<Record, 2> result;
-        for (const Model which : {Model::relativity, Model::newton}) {
+    static const std::array<Record, 3> runs = [] {
+        std::array<Record, 3> result;
+        for (const Model which : models) {
             result[static_cast<std::size_t>(which)] =
                 propagate(solar_system_at_j2000(), epochs::j2000_plus_10_years, which, validation_step, earth);
         }
@@ -203,6 +249,15 @@ const stf::EphemerisRecord& jpl(const stf::Scenario& scenario, std::size_t body)
 double position_error(const stf::Scenario& scenario, std::size_t body) {
     return (scenario.state.position[body] - jpl(scenario, body).position).norm();
 }
+
+#if STF_HAVE_EFFECT_FIGURES
+// The same for a body's position relative to the Sun: its orbit, without the Sun's own
+// wandering about the barycentre.
+double heliocentric_error(const stf::Scenario& scenario, std::size_t body) {
+    const Vec3 simulated = scenario.state.position[body] - scenario.state.position[sun];
+    return (simulated - (jpl(scenario, body).position - jpl(scenario, sun).position)).norm();
+}
+#endif
 
 // The same for the Earth-Moon barycentre, which is what orbits the Sun smoothly.
 double earth_moon_barycenter_error(const stf::Scenario& scenario) {
@@ -278,6 +333,29 @@ TEST_CASE("the solar system propagated for a year agrees with JPL's ephemeris", 
         CHECK(position_error(newton.year.end, mercury) > 30.0 * km);
         CHECK(earth_moon_barycenter_error(newton.year.end) > 30.0 * km);
     }
+
+#if STF_HAVE_EFFECT_FIGURES
+    SECTION("with the shapes of the Earth and the Sun the Moon is fifty times closer") {
+        const YearRun& shapes = year_run(Model::shapes);
+        INFO(error_table(shapes.month.end, relativity.month.end));
+        INFO(error_table(shapes.year.end, relativity.year.end));
+        // Measured: the Moon 0.04 km after a month and 0.4 km after a year, against 1.8 and
+        // 23 km without the shapes.
+        check_against_jpl(shapes.month.end, {.moon = 0.2 * km, .earth = 20.0, .everything_else = 20.0});
+        check_against_jpl(shapes.year.end, {.moon = 1.5 * km, .earth = 0.5 * km, .everything_else = 1.0 * km});
+        CHECK(position_error(relativity.month.end, moon) > 20.0 * position_error(shapes.month.end, moon));
+        CHECK(position_error(relativity.year.end, moon) > 20.0 * position_error(shapes.year.end, moon));
+
+        // What is conserved. The bodies' axes are prescribed: the shapes turn the orbits,
+        // and the angular momentum that the Earth's spin would take up is missing.
+        const Record& run = shapes.year;
+        INFO("energy " << run.energy_drift << ", momentum " << run.momentum_drift << ", angular momentum "
+                       << run.angular_momentum_drift << ", barycentre " << run.barycenter_drift << " m");
+        CHECK(run.energy_drift < 1e-13);
+        CHECK(run.momentum_drift < 1e-13);
+        CHECK(run.barycenter_drift < 1e-3); // metres
+    }
+#endif
 
     SECTION("the result does not depend on the step size") {
         // If the numerical error mattered, changing the step would change the answer. Doubling
@@ -356,6 +434,25 @@ TEST_CASE("after ten years the planets are within kilometres of JPL's ephemeris"
     CHECK(earth_moon_barycenter_error(newton) > 30.0 * earth_moon_barycenter_error(relativity));
     CHECK(position_error(newton, mercury) > 1000.0 * km);
 }
+
+#if STF_HAVE_EFFECT_FIGURES
+TEST_CASE("after ten years with the shapes of the Earth and the Sun the Moon is within kilometres of JPL's",
+          "[integration][jpl][long]") {
+    const stf::Scenario& shapes = decade_run(Model::shapes).end;
+    const stf::Scenario& relativity = decade_run(Model::relativity).end;
+    INFO(error_table(shapes, relativity));
+
+    // Measured: the Moon 7 km from where JPL has it, against 195 km without the shapes.
+    check_against_jpl(shapes, {.moon = 20.0 * km, .earth = 20.0 * km, .everything_else = 20.0 * km});
+    CHECK(position_error(relativity, moon) > 15.0 * position_error(shapes, moon));
+
+    // The Sun's flattening turns Mercury's orbit: relative to the Sun, Mercury ends 0.2 km
+    // from JPL's with it and 0.9 km without.
+    INFO("Mercury from the Sun: " << heliocentric_error(shapes, mercury) / km << " km with the shapes, "
+                                  << heliocentric_error(relativity, mercury) / km << " km without");
+    CHECK(heliocentric_error(relativity, mercury) > 3.0 * heliocentric_error(shapes, mercury));
+}
+#endif
 
 TEST_CASE("over ten years the Earth's clock rate agrees with the IAU value to a few parts in a million",
           "[integration][clocks][relativity][long]") {

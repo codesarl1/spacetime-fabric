@@ -40,11 +40,18 @@ endfunction()
 
 set(_header "time_s,julian_date_tdb,body,x_m,y_m,z_m,vx_m_per_s,vy_m_per_s,vz_m_per_s\n")
 set(_rocks "${CMAKE_CURRENT_SOURCE_DIR}/two_rocks.stf")
+# Where the Moon is after two hours, which the Earth's shape changes by 1.5 cm: in a build with
+# the effect "figures" a run uses it unless told not to.
+if("figures" IN_LIST STF_EFFECT_LIST)
+    set(_moon_after_2h "-283442095\\.680[0-9]*")
+else()
+    set(_moon_after_2h "-283442095\\.695[0-9]*")
+endif()
 
 # --- What there is ------------------------------------------------------------------------
 stf_cli_test(says_its_version_and_its_inner_loops
     ARGUMENTS "--version"
-    OUTPUT "^stf ${PROJECT_VERSION}\ninner loops: (scalar \\(in use\\), eigen|scalar, eigen[^\n]*\\(in use\\))[^\n]*\nCopyright \\(c\\) 2026 Jaydeep Saravaiya\\. Mozilla Public License 2\\.0: https://mozilla\\.org/MPL/2\\.0/\nWritten with Claude, an AI model by Anthropic\\. Credits and licences: stf credits\n$")
+    OUTPUT "^stf ${PROJECT_VERSION}\ninner loops: (scalar \\(in use\\), eigen|scalar, eigen[^\n]*\\(in use\\))[^\n]*\neffects beyond point masses: [^\n]+\nCopyright \\(c\\) 2026 Jaydeep Saravaiya\\. Mozilla Public License 2\\.0: https://mozilla\\.org/MPL/2\\.0/\nWritten with Claude, an AI model by Anthropic\\. Credits and licences: stf credits\n$")
 stf_cli_test(gives_its_credits_and_licences
     ARGUMENTS "credits"
     OUTPUT "^# Credits\n.*Claude, an AI model made by Anthropic.*# References\n.*THIRD-PARTY SOFTWARE NOTICES\n.*Eigen 5\\.0\\.1\n.*SPACETIME FABRIC'S OWN LICENCE\n\nMozilla Public License Version 2\\.0")
@@ -69,8 +76,8 @@ stf_cli_test(prints_a_scenario_as_a_scenario_file
 # The start and the end unless told how often: the header and two lines for each of two bodies.
 stf_cli_test(runs_a_scenario_and_prints_start_and_end
     ARGUMENTS "run|earth-moon|--for|2h"
-    OUTPUT "^${_header}0,2451545,earth,3543212\\.28[0-9]*,3341164\\.55[0-9]*,-440716\\.23[0-9]*,-7\\.819[0-9]*,8\\.881[0-9]*,0\\.1398[0-9]*\n0,2451545,moon,[^\n]*\n7200,2451545\\.08333[0-9]*,earth,3486348\\.27[0-9]*,[^\n]*\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.69[0-9]*,[^\n]*\n$"
-    ERRORS "^2 steps, 2 h simulated \\(relativity's law, inner loops: [a-z]+\\)[;] the energy changed by -?[0-9]\\.[0-9]e-1[5-9] of its size\n$"
+    OUTPUT "^${_header}0,2451545,earth,3543212\\.28[0-9]*,3341164\\.55[0-9]*,-440716\\.23[0-9]*,-7\\.819[0-9]*,8\\.881[0-9]*,0\\.1398[0-9]*\n0,2451545,moon,[^\n]*\n7200,2451545\\.08333[0-9]*,earth,3486348\\.27[0-9]*,[^\n]*\n7200,2451545\\.08333[0-9]*,moon,${_moon_after_2h},[^\n]*\n$"
+    ERRORS "^2 steps, 2 h simulated \\(relativity's law, effects: [a-z, ]+, inner loops: [a-z]+\\)[;] the energy changed by -?[0-9]\\.[0-9]e-1[4-9] of its size\n$"
     LINES 5)
 stf_cli_test(prints_as_often_as_asked
     ARGUMENTS "run|earth-moon|--for|6h|--every|2h"
@@ -92,23 +99,47 @@ stf_cli_test(runs_for_thirty_days_unless_told
     LINES 5)
 stf_cli_test(takes_the_step_it_is_given
     ARGUMENTS "run|earth-moon|--for|2h|--step|10min"
-    OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.69[0-9]*,[^\n]*\n$"
+    OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,${_moon_after_2h},[^\n]*\n$"
     ERRORS "^12 steps, 2 h simulated")
 stf_cli_test(prints_after_the_first_step_past_an_instant
     ARGUMENTS "run|earth-moon|--for|2h|--every|50min"
     OUTPUT "\n0,[^\n]*\n0,[^\n]*\n3600,[^\n]*\n3600,[^\n]*\n7200,[^\n]*\n7200,[^\n]*\n$"
     LINES 7)
 # Newton's law moves the Moon to another place: the same to a metre after two hours, not to
-# the last digit. (-283442095.6953761 with relativity.)
+# the last digit. (-283442095.6953761 with relativity, both for point masses.)
 stf_cli_test(runs_by_newtons_law_when_asked
-    ARGUMENTS "run|earth-moon|--for|2h|--model|newton"
+    ARGUMENTS "run|earth-moon|--for|2h|--model|newton|--effects|none"
     OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.[0-9]+,[^\n]*\n$"
     NOT_OUTPUT "moon,-283442095\\.6953761,"
     ERRORS "^2 steps, 2 h simulated \\(Newton's law, ")
 stf_cli_test(says_relativity_when_asked_for_it
-    ARGUMENTS "run|earth-moon|--for|2h|--model|relativity"
+    ARGUMENTS "run|earth-moon|--for|2h|--model|relativity|--effects|none"
     OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.6953761,"
     ERRORS "\\(relativity's law, ")
+# The effects beyond point masses: none, or those named, or all this build has (the default).
+stf_cli_test(runs_with_point_masses_alone_when_asked
+    ARGUMENTS "run|earth-moon|--for|2h|--effects|none"
+    OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.6953761,"
+    ERRORS "\\(relativity's law, effects: none, ")
+stf_cli_test(runs_with_all_the_effects_when_asked
+    ARGUMENTS "run|earth-moon|--for|2h|--effects|all"
+    OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,${_moon_after_2h},")
+if("figures" IN_LIST STF_EFFECT_LIST)
+    stf_cli_test(runs_with_the_effects_it_is_given
+        ARGUMENTS "run|earth-moon|--for|2h|--effects|figures"
+        OUTPUT "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.680[0-9]*,"
+        ERRORS "\\(relativity's law, effects: figures, ")
+    # Two rocks have no shapes: the effect is on, and acts on nothing.
+    stf_cli_test(says_no_effect_acts_where_nothing_is_for_it_to_act_on
+        ARGUMENTS "run|--file|${_rocks}|--for|1min|--effects|figures"
+        ERRORS "effects: none, ")
+else()
+    stf_cli_test(refuses_effects_this_build_has_not
+        ARGUMENTS "run|earth-moon|--effects|figures"
+        STATUS 2
+        ERRORS "^error: --effects: this build does not have 'figures' \\(stf --version lists those it has\\)\n"
+        LINES 0)
+endif()
 stf_cli_test(prints_one_object_a_line_as_json
     ARGUMENTS "run|earth-moon|--for|1h|--format|json"
     OUTPUT "^{\"time\":0,\"julian_date\":2451545,\"bodies\":\\[{\"key\":\"earth\",\"position\":\\[3543212\\.28[0-9]*,3341164\\.55[0-9]*,-440716\\.23[0-9]*\\],\"velocity\":\\[-7\\.819[0-9]*,8\\.881[0-9]*,0\\.1398[0-9]*\\]},{\"key\":\"moon\",\"position\":\\[[-0-9.e+,]+\\],\"velocity\":\\[[-0-9.e+,]+\\]}\\]}\n{\"time\":3600,\"julian_date\":2451545\\.04166[0-9]*,\"bodies\":\\[{[^\n]*}\\]}\n$"
@@ -117,11 +148,11 @@ stf_cli_test(prints_one_object_a_line_as_json
 stf_cli_test(runs_with_the_inner_loops_asked_for
     ARGUMENTS "run|earth-moon|--for|1h|--simd|scalar"
     OUTPUT "\n3600,2451545\\.04166[0-9]*,moon,-285765086\\.98[0-9]*,"
-    ERRORS "^1 step, 60 min simulated \\(relativity's law, inner loops: scalar\\)")
+    ERRORS "^1 step, 60 min simulated \\(relativity's law, effects: [a-z, ]+, inner loops: scalar\\)")
 stf_cli_test(runs_with_other_inner_loops_when_asked
     ARGUMENTS "run|earth-moon|--for|1h|--simd|eigen"
     OUTPUT "\n3600,2451545\\.04166[0-9]*,moon,-285765086\\.98[0-9]*,"
-    ERRORS "^1 step, 60 min simulated \\(relativity's law, inner loops: eigen\\)")
+    ERRORS "^1 step, 60 min simulated \\(relativity's law, effects: [a-z, ]+, inner loops: eigen\\)")
 stf_cli_test(takes_times_in_every_unit
     ARGUMENTS "run|earth-moon|--for|0.5d|--every|21600|--step|30min"
     OUTPUT "\n21600,[^\n]*\n21600,[^\n]*\n43200,[^\n]*\n43200,[^\n]*\n$"
@@ -227,6 +258,15 @@ stf_cli_test(refuses_a_format_it_does_not_know
     ARGUMENTS "run|earth-moon|--format|xml"
     STATUS 2
     ERRORS "^error: --format needs csv or json[;] got 'xml'\n")
+stf_cli_test(refuses_an_effect_it_does_not_know
+    ARGUMENTS "run|earth-moon|--effects|magic,figures"
+    STATUS 2
+    ERRORS "^error: --effects: there is no effect called 'magic' \\(stf --version lists them\\)\n"
+    LINES 0)
+stf_cli_test(refuses_effects_without_a_list
+    ARGUMENTS "run|earth-moon|--effects"
+    STATUS 2
+    ERRORS "^error: --effects needs all, none or the names of effects\n")
 stf_cli_test(refuses_inner_loops_this_build_has_not
     ARGUMENTS "run|earth-moon|--simd|nonsense"
     STATUS 2

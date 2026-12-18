@@ -140,19 +140,24 @@ std::vector<Command> make_table() {
         // --- the simulation ---
         entry("state",
               "Where everything is",
-              "The simulation now: time [s] and Julian date (TDB), the law of gravity, the step, and for each "
-              "body its mass (gm [m^3/s^2]), radius [m], position [m], velocity [m/s] and how slow its clock runs; "
+              "The simulation now: time [s] and Julian date (TDB), the law of gravity, the effects beyond point "
+              "masses that this build has (effects: whether each is on; effects_acting: those that act on these "
+              "bodies), the step, and for each body its mass (gm [m^3/s^2]), radius [m], position [m], velocity [m/s] and how slow its clock runs; "
               "how well energy and momentum have been kept; and whether two bodies have met.",
               nothing,
               reads, state),
         entry("simulation_set",
               "Set how the simulation runs",
-              "The law of gravity, its parameters, the step of the integration, and the pace at which the "
-              "program lets time pass by itself. Give what is to change.",
+              "The law of gravity, its parameters, the effects beyond point masses, the step of the "
+              "integration, and the pace at which the program lets time pass by itself. Give what is to change.",
               R"({"type":"object","properties":{
                    "law":{"type":"string","enum":["relativity","newton"],"description":"General relativity at first post-Newtonian order, or Newton's law"},
                    "beta":{"type":"number","minimum":0,"maximum":2,"description":"The PPN parameter beta: 1 in general relativity"},
                    "gamma":{"type":"number","minimum":0,"maximum":2,"description":"The PPN parameter gamma: 1 in general relativity"},
+                   "effects":{"type":"object","properties":{
+                     "figures":{"type":"boolean","description":"The shapes of the bodies: the flattening of the Earth and the Sun and the finer unevenness of the Earth's field"}},
+                     "additionalProperties":false,
+                     "description":"Effects beyond point masses to switch on (true) or off (false); those not named are left as they are. state shows those this build has"},
                    "step":{"type":"number","exclusiveMinimum":0,"description":"The length of a step [s]"},
                    "paused":{"type":"boolean","description":"Whether time stands still in the program; simulation_step moves it all the same"},
                    "pace":{"type":"number","minimum":-1e9,"maximum":1e9,"description":"Simulated seconds for each real second while not paused; less than zero runs backwards"}},

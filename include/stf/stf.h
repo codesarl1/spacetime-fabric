@@ -202,6 +202,23 @@ STF_API int stf_set_model(stf_simulation* simulation, int model);
 STF_API void stf_ppn(const stf_simulation* simulation, double* beta, double* gamma);
 STF_API int stf_set_ppn(stf_simulation* simulation, double beta, double gamma);
 
+/* --- Effects beyond point masses ---------------------------------------------------------- */
+
+/* What the motion takes into account beyond the pull of point masses, each named by a key:
+ * "figures" (the shapes of the bodies: the flattening of the Earth and the Sun). A build has
+ * those the CMake option STF_EFFECTS chose; each it has is on in a new simulation. An effect
+ * acts where the system has something for it to act through: the shapes where the Earth or
+ * the Sun is. Switching one changes what follows, as a change of law does. */
+STF_API size_t stf_effects_count(void);             /* how many this build has */
+STF_API const char* stf_effects_key(size_t index);  /* null if there is no such one */
+STF_API const char* stf_effects_name(size_t index); /* e.g. "Shapes of the bodies" */
+/* 1 if on, 0 if off; -1 if this build has no effect of that key. */
+STF_API int stf_effect(const stf_simulation* simulation, const char* key);
+/* 1 if it is on and acts on the bodies of this system now, 0 if not; -1 as above. */
+STF_API int stf_effect_acting(const stf_simulation* simulation, const char* key);
+/* Switches an effect on (on != 0) or off: 1 if done, 0 if this build has no effect of that key. */
+STF_API int stf_set_effect(stf_simulation* simulation, const char* key, int on);
+
 /* --- What is conserved, and the clocks ---------------------------------------------------- */
 
 typedef struct stf_conserved {

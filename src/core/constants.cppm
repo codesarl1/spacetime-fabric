@@ -36,6 +36,14 @@ inline constexpr double parsec = au * 648'000.0 / 3.14159265358979323846;
 /// Julian date of the epoch J2000.0.
 inline constexpr double jd_j2000 = 2'451'545.0;
 
+/// One arcsecond [rad].
+inline constexpr double arcsecond = 3.14159265358979323846 / 648'000.0;
+
+/// The obliquity of the ecliptic of J2000.0 that relates it to the ICRF in JPL Horizons and
+/// the SPICE toolkit [rad]: 84381.448 arcseconds (IAU 1976; Lieske et al. 1977). The JPL data
+/// in this program are given in the axes it defines.
+inline constexpr double obliquity_j2000 = 84'381.448 * arcsecond;
+
 /// Newtonian constant of gravitation [m^3 kg^-1 s^-2], CODATA 2022: 6.67430(15)e-11.
 ///
 /// Known to only ~5 significant digits. It is used for *displaying* masses in kilograms and
@@ -84,5 +92,26 @@ inline constexpr double gm_saturn_system = 3.7940584841799997e16;
 inline constexpr double gm_uranus_system = 5.7945563999999985e15;
 inline constexpr double gm_neptune_system = 6.8365271005803989e15;
 inline constexpr double gm_pluto_system = 9.7550000000000000e11;
+
+// The shapes of the Earth and the Sun in DE440: the constants in the header of the ephemeris
+// file (header.440, groups 1040 and 1041), described in Park et al. (2021), sections 2.5, 3.2
+// and 3.4. Coefficients are unnormalised zonal harmonics.
+
+inline constexpr double earth_figure_radius = 6.3781366e6; ///< RE: reference radius of the Earth's harmonics [m]
+inline constexpr double earth_j2 = 1.08262539e-3;          ///< J2E
+inline constexpr double earth_j3 = -2.53241e-6;            ///< J3E
+inline constexpr double earth_j4 = -1.619898e-6;           ///< J4E
+inline constexpr double earth_j5 = -2.277345e-7;           ///< J5E
+/// ROTEX and ROTEY: DE440's estimated rotations of the Earth's pole about the x and y axes at
+/// J2000.0 [arcseconds] (the offsets Phi_x, Phi_y of Park et al. 2021, eq. 25). Their rates are 0.
+inline constexpr double earth_pole_rotation_x = 5.343991604414805e-3;
+inline constexpr double earth_pole_rotation_y = -1.712882484031753e-2;
+
+inline constexpr double sun_figure_radius = 6.96e8;     ///< ASUN: reference radius of the Sun's J2 [m]
+inline constexpr double sun_j2 = 2.1961391516529825e-7; ///< J2SUN
+/// The Sun's axis in the ICRF [degrees]: right ascension 286.13, declination 63.87 (Park et
+/// al. 2021, section 3.4; the IAU's value, Archinal et al. 2018).
+inline constexpr double sun_pole_right_ascension = 286.13;
+inline constexpr double sun_pole_declination = 63.87;
 
 } // namespace stf::constants::de440

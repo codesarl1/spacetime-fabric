@@ -10,6 +10,8 @@
 export module stf.dynamics;
 
 export import :clocks;
+export import :effects;
+export import :figures;
 export import :forces;
 export import :integrators;
 export import :invariants;

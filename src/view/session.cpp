@@ -73,6 +73,7 @@ void Session::carry_on_with(Scenario scenario) {
     const double suited_before = suggest_pace(present);
     const SimulationOptions options{.model = simulation_->model(),
                                     .ppn = simulation_->ppn(),
+                                    .effects = simulation_->effects(),
                                     .step = same_bodies ? simulation_->step_size() : scenario.suggested_step,
                                     .step_resolution = simulation_->step_resolution(),
                                     .history_capacity = simulation_->history().capacity(),

@@ -61,8 +61,9 @@ struct EphemerisTable {
 // Bodies
 // ---------------------------------------------------------------------------------------------
 
-/// What kind of thing a body is. The dynamics treat every kind alike, as a point with a mass;
-/// the kind says how the body is shown and what its radius is the radius of.
+/// What kind of thing a body is. The dynamics treat every kind alike, as a point with a mass
+/// and, if it has one, the field of its shape (BodyInfo::figure); the kind says how the body
+/// is shown and what its radius is the radius of.
 enum class BodyKind {
     ordinary,     ///< a planet, a moon or anything else that is a ball of rock, ice or gas
     star,         ///< a ball of gas that shines
@@ -85,6 +86,9 @@ struct BodyInfo {
     double radius = 0.0;
     std::array<float, 3> color{}; ///< display colour, sRGB in 0..1
     BodyKind kind = BodyKind::ordinary;
+    /// The field of its shape beyond a point mass, used when the effect "figures" is on.
+    /// Empty for most bodies: the Earth and the Sun have one.
+    Figure figure{};
 };
 
 /// The radius of a black hole's horizon in the harmonic coordinates the equations of motion

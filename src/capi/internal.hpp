@@ -108,6 +108,7 @@ bool change(stf_simulation& held, Edit&& edit) {
     }
     const stf::SimulationOptions options = {.model = old.model(),
                                             .ppn = old.ppn(),
+                                            .effects = old.effects(),
                                             .step = old.step_size(),
                                             .step_resolution = old.step_resolution(),
                                             .history_capacity = old.history().capacity(),

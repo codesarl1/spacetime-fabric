@@ -46,4 +46,12 @@ void PostNewtonianGravity::accelerations(std::span<const double> gm, const State
     }
 }
 
+void PerturbedGravity::accelerations(std::span<const double> gm, const State& state, Vec3Array& out) {
+    law_->set_time(time());
+    law_->accelerations(gm, state, out);
+    for (const Perturbation* perturbation : perturbations_) {
+        perturbation->add(gm, state, time(), out);
+    }
+}
+
 } // namespace stf

@@ -226,7 +226,8 @@ ctest --preset dev-gpu           # draws pictures and the whole interface on the
 ```
 
 Presets: `headless`, `headless-release`, `dev`, `release`, `minimal` (no renderer, no
-SIMD library and no automation: the leanest configuration, kept building and tested), and
+SIMD library, no automation and no effects beyond point masses: the leanest configuration,
+kept building and tested), and
 `lean`: the whole application with one of each alternative (bgfx, the smaller renderer,
 through the system's own GPU API; one typeface; no SIMD library), so that it offers no
 choices among them:
@@ -272,7 +273,7 @@ cmake --install build/headless-release --prefix <prefix>
 | From C++ | `find_package(SpacetimeFabric)`, link `stf::engine`, `import stf.engine;` (with the Clang that built it) |
 | From C, with any compiler | `#include <stf/stf.h>`, link `stf::c` or `libstf`: 65 functions for scenarios, stepping, the law of gravity, what is conserved, changing the system, the field, and the three forms of the fabric as numbers |
 | From anything that loads C libraries | `libstf`, e.g. with Python's `ctypes` ([examples/python/shells.py](examples/python/shells.py)) |
-| From a shell | `stf run solar-system --for 1yr --every 30d > planets.csv` (also `list`, `scenario`, `--format json`, `--model newton`, `--file`) |
+| From a shell | `stf run solar-system --for 1yr --every 30d > planets.csv` (also `list`, `scenario`, `--format json`, `--model newton`, `--effects none`, `--file`) |
 
 [examples/](examples) is a project of its own that builds against an installed copy, in C,
 C++ and Python, and a test does exactly that with every build. [docs/ENGINE.md](docs/ENGINE.md)
@@ -313,6 +314,7 @@ compiles nothing it does not use.
 | `STF_BUNDLE_SOFTWARE_RENDERER` | `OFF` (default), `ON` | Build a CPU renderer into the application. |
 | `STF_FONTS` | `plex;b612` (default), either alone, `none` | Typefaces compiled into the interface (420 kB of the program for `plex`, 250 kB for `b612`); the first is the one used unless `--font` or the Preferences panel chooses another. `none` leaves Dear ImGui's built-in one, which is always there as `classic`. |
 | `STF_SIMD` | `scalar`, `eigen` (default), `highway`, `xsimd` | Kernel implementation used unless `--simd` or the Preferences panel chooses another. |
+| `STF_EFFECTS` | `figures` (default), `none` | What the motion can take into account beyond point masses, compiled in: `figures` is the shapes of the Earth and the Sun. Each effect built in is on unless switched off while the program runs (Simulation panel, `simulation_set`, `stf run --effects`, `stf_set_effect`). `none` is point masses alone; the `minimal` preset chooses it. |
 | `STF_ENABLE_HIGHWAY`, `STF_ENABLE_XSIMD` | `OFF` (default), `ON` | Also build those kernel sets (and fetch the library), to choose at run time and to compare. The presets turn both on. |
 | `STF_C_API_SHARED` | `ON` (default), `OFF` | Also build the engine's C interface as a shared library (`libstf`), for programs in other languages. The static one (`stf::c`) is always built. |
 | `STF_AUTOMATION` | `ON` (default), `OFF` | Build what lets a program drive a session: the module `stf.control`, the command `stf serve` and the option `spacetime_fabric --serve` (JSON-RPC 2.0 and MCP). Fetches nlohmann/json. The `minimal` preset turns it off. |
@@ -345,7 +347,8 @@ repeats them).
 
 The solar system (Sun, eight planets, Moon, Pluto) is started from JPL's positions and
 velocities at J2000.0 and propagated; the table shows how far each body then is from where
-JPL's DE441 ephemeris puts it, with general relativity and with Newtonian gravity alone.
+JPL's DE441 ephemeris puts it, with general relativity and with Newtonian gravity alone, the
+bodies as points; the last row adds the shapes of the Earth and the Sun.
 The numbers here are what `tests/integration/test_jpl_validation.cpp` measures; the tests fail
 if they grow past limits set somewhat above them.
 
@@ -358,14 +361,19 @@ if they grow past limits set somewhat above them.
 | Mars | 0.8 m | 0.21 km | 0.21 km | 40 km | 4.4 km | 341 km |
 | Jupiter | 0.7 m | 4.1 m | 0.09 km | 0.63 km | 3.2 km | 71 km |
 | Moon | 1.8 km | 1.2 km | 23 km | 71 km | 195 km | 466 km |
+| Moon, with the shapes of the Earth and the Sun | 36 m | | 0.38 km | | 6.8 km | |
 
 - Changing the integration step from 6 to 12 hours moves no body by more than a few
   millimetres after a year (the test allows 5 cm), so what the table shows is the model, not
   numerical error.
-- **Known gap: the Moon.** JPL also models the shapes of the Earth and Moon and the tides.
-  The Earth's oblateness alone turns the Moon's orbit by about 10⁻⁷ radians a day, which is
-  the size of the error seen (2 km a month, 23 km a year: 0.006 % of the Moon's distance).
-  This is the largest thing missing and is not modelled yet.
+- **The shapes of the bodies** (the effect `figures`, on unless switched off): the Earth's
+  bulge, with the finer unevenness of its field (the zonal harmonics J₂ to J₅ of DE440) and
+  its axis turning as precession and nutation turn it, and the Sun's flattening. The Earth's
+  bulge turns the Moon's orbit by about 10⁻⁷ radians a day; with it the Moon comes some fifty
+  times closer to JPL's, and Mercury, relative to the Sun, five times closer after ten years.
+  What is left for the Moon (5.6 km after ten years, relative to the Earth) is its own shape
+  and the tides, which JPL models and this project does not yet
+  ([docs/PHYSICS.md](docs/PHYSICS.md), section 3.2).
 - The few kilometres that every body shares after ten years are consistent with the asteroids
   and Kuiper-belt objects, which JPL includes and this project does not.
 - The fabric and the motion are the same physics: the acceleration of a free particle derived

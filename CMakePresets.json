@@ -59,14 +59,15 @@
         {
             "name": "minimal",
             "displayName": "Minimal (nothing optional)",
-            "description": "Optimised physics-only build with the switches at their leanest: no renderer, no SIMD library and no automation",
+            "description": "Optimised physics-only build with the switches at their leanest: no renderer, no SIMD library, no automation and no effects beyond point masses",
             "inherits": "base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "STF_RENDERERS": "none",
                 "STF_ENABLE_HIGHWAY": "OFF",
                 "STF_ENABLE_XSIMD": "OFF",
-                "STF_AUTOMATION": "OFF"
+                "STF_AUTOMATION": "OFF",
+                "STF_EFFECTS": "none"
             }
         },
         {

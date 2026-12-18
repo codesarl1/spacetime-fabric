@@ -37,16 +37,27 @@ constexpr int most_halvings = 40;
 // count as having met: they are then within a few thousandths of a step's travel of touching.
 constexpr int halvings_to_touch = 12;
 
+// The effects of a set that this build has: one it lacks cannot be on.
+Effects usable(Effects effects) {
+    for (const EffectInfo& info : effect_catalogue()) {
+        if (!info.built) {
+            effects.set(info.effect, false);
+        }
+    }
+    return effects;
+}
+
 } // namespace
 
 Simulation::Simulation(Scenario scenario, SimulationOptions options)
     : scenario_(std::move(scenario)), state_(scenario_.state), previous_state_(scenario_.state),
       step_(options.step > 0.0 ? options.step : scenario_.suggested_step),
       step_resolution_(std::max(options.step_resolution, 0.0)), model_(options.model), ppn_(options.ppn),
-      relativistic_(options.ppn), integrator_(4), clock_rate_(scenario_.gm.size()),
-      clock_rate_scratch_(scenario_.gm.size()), clock_lag_(scenario_.gm.size()),
+      relativistic_(options.ppn), gravity_(relativistic_), effects_(usable(options.effects)), integrator_(4),
+      clock_rate_(scenario_.gm.size()), clock_rate_scratch_(scenario_.gm.size()), clock_lag_(scenario_.gm.size()),
       history_(scenario_.gm.size(), options.history_capacity), history_stride_(std::max(options.history_stride, 1)) {
     assert(step_ > 0.0);
+    make_perturbations();
     reset();
 }
 
@@ -79,11 +90,47 @@ void Simulation::set_ppn(PpnParameters ppn) {
     }
 }
 
+void Simulation::set_effects(Effects effects) {
+    effects = usable(effects);
+    if (effects != effects_) {
+        effects_ = effects;
+        make_perturbations();
+        restart_diagnostics();
+    }
+}
+
+bool Simulation::acting(Effect effect) const noexcept {
+    return std::ranges::any_of(perturbations_, [&](const Acting& acting) { return acting.effect == effect; });
+}
+
+void Simulation::make_perturbations() {
+    std::vector<Figure> figures;
+    figures.reserve(scenario_.bodies.size());
+    for (const BodyInfo& body : scenario_.bodies) {
+        figures.push_back(body.figure);
+    }
+    const EffectInputs inputs{.figures = figures, .epoch_jd_tdb = scenario_.epoch_jd_tdb};
+    perturbations_.clear();
+    std::vector<const Perturbation*> in_use;
+    for (const EffectInfo& info : effect_catalogue()) {
+        if (!effects_.has(info.effect)) {
+            continue;
+        }
+        if (auto perturbation = make_perturbation(info.effect, inputs)) {
+            in_use.push_back(perturbation.get());
+            perturbations_.push_back({.effect = info.effect, .perturbation = std::move(perturbation)});
+        }
+    }
+    gravity_.set_perturbations(std::move(in_use));
+}
+
 ForceModel& Simulation::force() noexcept {
     if (model_ == GravityModel::newtonian) {
-        return newtonian_;
+        gravity_.set_law(newtonian_);
+    } else {
+        gravity_.set_law(relativistic_);
     }
-    return relativistic_;
+    return gravity_;
 }
 
 double Simulation::inverse_c2() const noexcept {
@@ -91,7 +138,11 @@ double Simulation::inverse_c2() const noexcept {
 }
 
 Invariants Simulation::invariants() const {
-    return stf::invariants(scenario_.gm, state_, ppn_, inverse_c2());
+    Invariants result = stf::invariants(scenario_.gm, state_, ppn_, inverse_c2());
+    for (const Acting& acting : perturbations_) {
+        result.energy += acting.perturbation->energy(scenario_.gm, state_, time());
+    }
+    return result;
 }
 
 void Simulation::restart_diagnostics() {
@@ -209,7 +260,7 @@ StepResult Simulation::step(int direction) {
     double dt = 0.0;
     for (int halvings = 0;; ++halvings) {
         dt = direction < 0 ? -length : length;
-        last_step_ = integrator_.step(force(), scenario_.gm, state_, dt);
+        last_step_ = integrator_.step(force(), scenario_.gm, state_, dt, previous_time_);
         if (!last_step_.converged) {
             state_ = previous_state_;
             integrator_.reset();

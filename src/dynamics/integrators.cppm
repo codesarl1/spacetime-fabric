@@ -35,8 +35,11 @@ public:
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
     [[nodiscard]] virtual int order() const noexcept = 0;
 
-    /// Advances `state` by `dt` seconds; a negative `dt` integrates backwards.
-    virtual StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt) = 0;
+    /// Advances `state` by `dt` seconds; a negative `dt` integrates backwards. `time` is the
+    /// instant of `state` [s since time zero]: the force is told the instant of each of its
+    /// evaluations (ForceModel::set_time), for the laws that change with time.
+    virtual StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt,
+                            double time = 0.0) = 0;
 
     /// Forgets rounding errors carried from earlier steps. Call it after changing the state by
     /// any means other than step().
@@ -55,7 +58,7 @@ class RungeKutta4 final : public Integrator {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "Runge-Kutta 4"; }
     [[nodiscard]] int order() const noexcept override { return 4; }
-    StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt) override;
+    StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt, double time = 0.0) override;
 
 private:
     State stage_;
@@ -80,7 +83,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return name_; }
     [[nodiscard]] int order() const noexcept override { return tableau_->order; }
-    StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt) override;
+    StepResult step(ForceModel& force, std::span<const double> gm, State& state, double dt, double time = 0.0) override;
     void reset() noexcept override;
 
 private:

@@ -71,6 +71,8 @@ Json body_or_every(const Simulation& simulation, int body);
 Scenario as_it_is(const Simulation& simulation);
 
 Json impact_of(const Simulation& simulation);
+// The effects beyond point masses this build has: for each, whether it is on.
+Json effects_of(const Simulation& simulation);
 Json state_of(const view::Session& session);
 
 // A short account of the system, for the commands that change it.

@@ -222,7 +222,7 @@ TEST_CASE("the law of gravity can be changed while running", "[sim][simulation]"
 }
 
 TEST_CASE("the conserved quantities stay put", "[sim][simulation]") {
-    Simulation simulation(sun_earth_moon());
+    Simulation simulation(sun_earth_moon(), {.effects = {}}); // point masses
     for (int i = 0; i < 24 * 30; ++i) {
         simulation.step();
     }
@@ -234,6 +234,38 @@ TEST_CASE("the conserved quantities stay put", "[sim][simulation]") {
     CHECK(diagnostics.angular_momentum_error < 1e-13);
     CHECK(diagnostics.barycenter_drift < 1e-3);
     CHECK(simulation.invariants().mass > 0.0);
+}
+
+TEST_CASE("with the shapes of the bodies the orbits trade angular momentum with spins that are not modelled",
+          "[sim][simulation][figures]") {
+    Simulation simulation(sun_earth_moon());
+    if (!simulation.acting(stf::Effect::figures)) {
+        SKIP("this build has not the effect \"figures\"");
+    }
+    for (int i = 0; i < 24 * 30; ++i) {
+        simulation.step();
+    }
+    const stf::Diagnostics diagnostics = simulation.diagnostics();
+    INFO("energy " << diagnostics.energy_error << ", momentum " << diagnostics.momentum_error << ", angular momentum "
+                   << diagnostics.angular_momentum_error << ", barycentre " << diagnostics.barycenter_drift << " m");
+    // The pull of each shape and its reaction are equal and opposite: momentum is kept, and
+    // the barycentre goes on as it went.
+    CHECK(diagnostics.momentum_error < 1e-13);
+    CHECK(diagnostics.barycenter_drift < 1e-3);
+    // The pulls are not along the line between the bodies: they turn the orbits, and the
+    // Earth's spin, which would take up what the orbits lose, is not modelled. And the Earth's
+    // axis moves, so that the energy of the orbits is not quite kept either.
+    CHECK(diagnostics.angular_momentum_error > 1e-13);
+    CHECK(diagnostics.angular_momentum_error < 1e-10);
+    CHECK(std::abs(diagnostics.energy_error) < 1e-12);
+
+    // Switched off, they are kept again from then on.
+    simulation.set_effects({});
+    CHECK_FALSE(simulation.acting(stf::Effect::figures));
+    for (int i = 0; i < 24 * 30; ++i) {
+        simulation.step();
+    }
+    CHECK(simulation.diagnostics().angular_momentum_error < 1e-13);
 }
 
 TEST_CASE("the history samples the run at a fixed stride", "[sim][simulation]") {
@@ -505,7 +537,8 @@ TEST_CASE("an orbit that comes close is followed to rounding error", "[sim][simu
 
     // Three times around, with Newton's gravity, which has an exact solution to compare with.
     const auto run = [&](double resolution) {
-        Simulation simulation(scenario, {.model = stf::GravityModel::newtonian, .step_resolution = resolution});
+        Simulation simulation(scenario,
+                              {.model = stf::GravityModel::newtonian, .effects = {}, .step_resolution = resolution});
         while (simulation.time() < 3.0 * period) {
             REQUIRE(simulation.step().converged);
         }
@@ -540,7 +573,7 @@ TEST_CASE("bodies that meet stop the simulation where they touch", "[sim][simula
     REQUIRE(fall > 4.0 * stf::constants::day);
     REQUIRE(fall < 6.0 * stf::constants::day);
 
-    Simulation simulation(scenario, {.model = stf::GravityModel::newtonian});
+    Simulation simulation(scenario, {.model = stf::GravityModel::newtonian, .effects = {}}); // points
     CHECK_FALSE(simulation.impact().has_value());
     int steps = 0;
     while (simulation.step().converged) {
@@ -591,7 +624,7 @@ TEST_CASE("bodies that meet stop the simulation where they touch", "[sim][simula
 
     // With general relativity it ends the same way, and (so weak is gravity here) within
     // milliseconds of the same instant.
-    Simulation relativistic(scenario);
+    Simulation relativistic(scenario, {.effects = {}});
     while (relativistic.step().converged) {
         REQUIRE(++steps < 400'000);
     }
@@ -624,7 +657,7 @@ TEST_CASE("bodies that overlap from the start are let be until they have come ap
     points.bodies[0].radius = 0.0;
     points.bodies[1].radius = 0.0;
     stf::scale_relative_velocity(points, 1, 0, 0.1); // to pass 1900 km from the Earth's centre
-    Simulation passing(points, {.model = stf::GravityModel::newtonian});
+    Simulation passing(points, {.model = stf::GravityModel::newtonian, .effects = {}});
     double closest = 1.0e30;
     while (passing.time() < 6.0 * stf::constants::day) {
         REQUIRE(passing.step().converged);

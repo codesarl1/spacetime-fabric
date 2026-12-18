@@ -314,6 +314,62 @@ TEST_CASE("the law of gravity can be chosen through the C interface", "[capi]") 
     CHECK(beta == 9.0);
 }
 
+TEST_CASE("the effects beyond point masses are switched through the C interface", "[capi]") {
+    // Those this build has, in the order of the engine's catalogue.
+    std::vector<const stf::EffectInfo*> built;
+    for (const stf::EffectInfo& info : stf::effect_catalogue()) {
+        if (info.built) {
+            built.push_back(&info);
+        }
+    }
+    REQUIRE(stf_effects_count() == built.size());
+    for (std::size_t i = 0; i < built.size(); ++i) {
+        CHECK(std::string_view(stf_effects_key(i)) == built[i]->key);
+        CHECK(std::string_view(stf_effects_name(i)) == built[i]->name);
+    }
+    CHECK(stf_effects_key(built.size()) == nullptr);
+    CHECK_THAT(error(), ContainsSubstring("no effect"));
+
+    const SimulationPtr simulation = create("earth-moon");
+    CHECK(stf_effect(simulation.get(), "magic") == -1);
+    CHECK_THAT(error(), ContainsSubstring("'magic'"));
+    CHECK(stf_set_effect(simulation.get(), "magic", 1) == 0);
+    CHECK(stf_effect(simulation.get(), nullptr) == -1);
+    CHECK(stf_effect(nullptr, "figures") == -1);
+    if (!stf::built(stf::Effect::figures)) {
+        CHECK(stf_set_effect(simulation.get(), "figures", 1) == 0);
+        CHECK_THAT(error(), ContainsSubstring("STF_EFFECTS"));
+        return;
+    }
+
+    // On to begin with, and acting: the Earth has a shape. The engine does the same.
+    CHECK(stf_effect(simulation.get(), "figures") == 1);
+    CHECK(stf_effect_acting(simulation.get(), "figures") == 1);
+    stf::Simulation engine(*stf::make_scenario("earth-moon"));
+    REQUIRE(stf_step(simulation.get(), 5, 1) == 5);
+    for (int i = 0; i < 5; ++i) {
+        REQUIRE(engine.step(1).converged);
+    }
+    CHECK(same(state_of(simulation.get()), engine.state()));
+
+    // Off, the bodies are points from then on.
+    REQUIRE(stf_set_effect(simulation.get(), "figures", 0) == 1);
+    CHECK(error().empty());
+    CHECK(stf_effect(simulation.get(), "figures") == 0);
+    CHECK(stf_effect_acting(simulation.get(), "figures") == 0);
+    engine.set_effects({});
+    REQUIRE(stf_step(simulation.get(), 5, 1) == 5);
+    for (int i = 0; i < 5; ++i) {
+        REQUIRE(engine.step(1).converged);
+    }
+    CHECK(same(state_of(simulation.get()), engine.state()));
+
+    // On, but with nothing to act through: two bodies without shapes.
+    const SimulationPtr rocks = create("double-pulsar");
+    CHECK(stf_effect(rocks.get(), "figures") == 1);
+    CHECK(stf_effect_acting(rocks.get(), "figures") == 0);
+}
+
 TEST_CASE("the C interface gives what is conserved, and the clocks", "[capi]") {
     const SimulationPtr simulation = create("sun-earth-moon");
     stf::Simulation engine(*stf::make_scenario("sun-earth-moon"));

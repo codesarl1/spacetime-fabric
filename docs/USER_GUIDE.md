@@ -106,7 +106,7 @@ altered.
 
 | Panel | What it is for |
 |---|---|
-| Simulation | scenario, time (pause, step, time warp, backwards), the law of gravity (general relativity or Newton, and the PPN parameters β and γ), the step, the conserved quantities now |
+| Simulation | scenario, time (pause, step, time warp, backwards), the law of gravity (general relativity or Newton, and the PPN parameters β and γ), the effects beyond point masses that the program was built with (*Shapes of the bodies*: the Earth's bulge and the Sun's), the step, the conserved quantities now |
 | Physics | what is being computed, from which equations and data, how relativistic the system is right now, and what is not modelled |
 | View | which body the camera follows and how far beside it the view has been moved, perspective or not, sizes of bodies and markers, trails, and what they are coloured by |
 | Fabric | sheet, shells, lattice or none of them; for the sheet its field, plane, scale and drawing (with or without the flat grid to compare it with), for the shells their field, how many, whether they are cut open, and the slowing each stands for, for the lattice its field, the strength of its pull, what its lines are bright by; and the legend of either in numbers |
@@ -152,9 +152,11 @@ alone), drag to move, drag a box with the right button to zoom to it, and double
 all of it and follow it again. A click on a name in a graph's legend hides that series, and
 another shows it again.
 
-Something to try: *Earth and Moon* at a year per second with the Diagnostics panel open. With
-general relativity the periapsis of the Moon's orbit turns at the predicted 0.06 arcseconds
-per century; switch to Newton's gravity in the Simulation panel and it stops.
+Something to try: *Earth and Moon* at a year per second with the Diagnostics panel open, and
+*Shapes of the bodies* switched off in the Simulation panel. With general relativity the
+periapsis of the Moon's orbit turns at the predicted 0.06 arcseconds per century; switch to
+Newton's gravity and it stops. Switch the shapes on again: the Earth's flattening turns the
+orbit some ten thousand times faster, about 600 arcseconds per century.
 
 Choosing another rendering library, GPU API or arithmetic for the shaders in the Preferences
 panel replaces the renderer while the simulation carries on; nothing of the scene is kept on
@@ -478,6 +480,9 @@ radius = 6.957e8                # m: for drawing, and for telling when two bodie
 color = 1 0.93 0.75             # red, green and blue from 0 to 1; may be left out
 position = -7.479893535e10 0 0  # m
 velocity = 0 -21061 0           # m/s
+figure = 6.96e8 2.2e-7          # its shape, may be left out: reference radius in m, then J2, J3, ...
+pole = 0.1224 -0.0310 0.9920    # the axis of that shape: x y z, or 'earth' for the Earth's as it turns;
+                                # the z axis if left out
 
 [body]
 name = B
@@ -488,7 +493,10 @@ position = 7.479893535e10 0 0
 velocity = 0 21061 0
 ```
 
-SI units throughout; `#` starts a comment. `framed = 2` among the first lines makes the first
+SI units throughout; `#` starts a comment. A body with `figure` pulls as a flattened body
+would, through the zonal harmonics J₂, J₃, … of its field about its axis (docs/PHYSICS.md,
+section 3.2), while *Shapes of the bodies* is on; the built-in Earth and Sun have theirs
+(`stf scenario earth-moon` prints them). `framed = 2` among the first lines makes the first
 view take in the first two bodies only, for a system with a far companion that would shrink
 the rest to a dot. A black hole's radius is that of its horizon in the coordinates the
 program works in, GM/c². The bodies are taken where, and as fast as, the file

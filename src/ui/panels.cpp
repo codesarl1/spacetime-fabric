@@ -350,8 +350,11 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
         "At each instant the orbit is the ellipse the body would follow from its present position and\n"
         "velocity if the two bodies were alone and gravity were Newton's. Newton's gravity between two\n"
         "bodies keeps that ellipse fixed. Relativity turns it steadily: Mercury's by the famous\n"
-        "43 arcseconds per century. The pull of other bodies turns it too, and makes it swing.\n\n"
-        "Try it: Earth and Moon alone, at a year per second, with general relativity and with Newton.");
+        "43 arcseconds per century. The pull of other bodies turns it too, and makes it swing, and so\n"
+        "do the shapes of the bodies: the Earth's flattening turns the Moon's orbit some ten thousand\n"
+        "times faster than relativity does.\n\n"
+        "Try it: Earth and Moon alone, at a year per second, with the shapes of the bodies switched off\n"
+        "in the Simulation panel, with general relativity and with Newton.");
 
     if (orbit_samples == 0) {
         ImGui::TextDisabled("Choose two different bodies.");
@@ -680,6 +683,22 @@ void Workspace::draw_physics_panel(view::Session& session) {
         paragraph("Newton's inverse-square law, without relativity: for comparison.");
     }
 
+    // The shapes of the bodies, where they act.
+    if (simulation.acting(Effect::figures)) {
+        ImGui::SeparatorText("The shapes of the bodies");
+        std::string shaped;
+        for (const BodyInfo& body : bodies) {
+            if (!body.figure.empty()) {
+                shaped += std::format("{}{}", shaped.empty() ? "" : " and ", body.name);
+            }
+        }
+        paragraph(std::format("{} pull as the bodies they are, not as points: through the zonal harmonics of "
+                              "their fields (their flattening and its finer unevenness, as in JPL's DE440), about "
+                              "axes that are prescribed (the Earth's turns as precession and nutation turn it). "
+                              "The spins that would take up what the orbits gain or lose are not modelled.",
+                              shaped));
+    }
+
     // How relativistic the system is: the largest slowing of a body's clock.
     const std::span<const double> clock_rates = simulation.clock_rates();
     if (!clock_rates.empty() && clock_rates.size() <= bodies.size()) {
@@ -757,10 +776,17 @@ void Workspace::draw_physics_panel(view::Session& session) {
                "the largest error by far.");
     }
     if (solar_system) {
-        bullet("The shapes of the bodies and their tides: every body is a point. Without the Earth's bulge and the "
-               "tides, the Moon is about 2 km from where JPL has it after a month. This is the largest error.");
+        if (simulation.acting(Effect::figures)) {
+            bullet("The Moon's own shape and turning, and the tides: with the Earth's shape the Moon is 0.5 km from "
+                   "where JPL has it after a year, relative to the Earth, and 6 km after ten. This is the largest "
+                   "error for the Moon.");
+        } else {
+            bullet("The shapes of the bodies and their tides: every body is a point. Without the Earth's bulge the "
+                   "Moon is about 2 km from where JPL has it after a month and 23 km after a year. Switch on "
+                   "\"Shapes of the bodies\" in the Simulation panel to have it.");
+        }
         bullet("Asteroids and the moons of other planets (each of those planets stands for its whole system).");
-        bullet("Spin: the Sun's oblateness and frame dragging.");
+        bullet("Spin: frame dragging by the Sun's.");
         bullet("Second post-Newtonian order, gravitational radiation.");
         ImGui::TextDisabled("The README (Validation) compares the result with JPL's ephemeris.");
     } else {

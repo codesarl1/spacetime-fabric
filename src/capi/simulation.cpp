@@ -94,6 +94,22 @@ int number_of(stf::BodyKind kind) {
     return -1;
 }
 
+// The effect of a key, if this build has it; the reason why not left behind if not.
+std::optional<stf::Effect> built_effect(const char* key) {
+    if (key == nullptr) {
+        return fail<std::optional<stf::Effect>>(std::nullopt, "no effect was named (a null pointer)");
+    }
+    const std::optional<stf::Effect> effect = stf::find_effect(key);
+    if (!effect) {
+        return fail<std::optional<stf::Effect>>(std::nullopt, std::format("there is no effect '{}'", key));
+    }
+    if (!stf::built(*effect)) {
+        return fail<std::optional<stf::Effect>>(
+            std::nullopt, std::format("this build does not have the effect '{}' (the CMake option STF_EFFECTS)", key));
+    }
+    return effect;
+}
+
 } // namespace
 
 extern "C" {
@@ -413,6 +429,45 @@ int stf_set_model(stf_simulation* simulation, int model) {
                         std::format("the law of gravity is STF_NEWTON (0) or STF_RELATIVITY (1); {} was given", model));
         }
         held->set_model(model == STF_NEWTON ? stf::GravityModel::newtonian : stf::GravityModel::relativistic);
+        return 1;
+    });
+}
+
+int stf_effect(const stf_simulation* simulation, const char* key) {
+    return guarded(-1, [&] {
+        const stf::Simulation* held = engine(simulation);
+        if (held == nullptr) {
+            return -1;
+        }
+        const std::optional<stf::Effect> effect = built_effect(key);
+        return effect ? int{held->effects().has(*effect)} : -1;
+    });
+}
+
+int stf_effect_acting(const stf_simulation* simulation, const char* key) {
+    return guarded(-1, [&] {
+        const stf::Simulation* held = engine(simulation);
+        if (held == nullptr) {
+            return -1;
+        }
+        const std::optional<stf::Effect> effect = built_effect(key);
+        return effect ? int{held->acting(*effect)} : -1;
+    });
+}
+
+int stf_set_effect(stf_simulation* simulation, const char* key, int on) {
+    return guarded(0, [&] {
+        stf::Simulation* held = engine(simulation);
+        if (held == nullptr) {
+            return 0;
+        }
+        const std::optional<stf::Effect> effect = built_effect(key);
+        if (!effect) {
+            return 0;
+        }
+        stf::Effects effects = held->effects();
+        effects.set(*effect, on != 0);
+        held->set_effects(effects);
         return 1;
     });
 }

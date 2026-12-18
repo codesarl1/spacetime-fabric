@@ -62,6 +62,14 @@ int main(void) {
     CHECK(strcmp(stf_body_key(simulation, 0), "earth") == 0);
     CHECK(strcmp(stf_body_name(simulation, 1), "Moon") == 0);
     CHECK(stf_body_find(simulation, "moon") == 1);
+
+    /* The effects beyond point masses: those the build has are on to begin with. */
+    for (size_t i = 0; i < stf_effects_count(); ++i) {
+        CHECK(stf_effect(simulation, stf_effects_key(i)) == 1);
+        CHECK(strlen(stf_effects_name(i)) > 0);
+    }
+    CHECK(stf_effect(simulation, "magic") == -1);
+    CHECK(stf_set_effect(simulation, "magic", 0) == 0);
     CHECK(stf_body_kind_of(simulation, 0) == STF_BODY_ORDINARY);
     CHECK(fabs(stf_body_gm(simulation, 0) / 3.986004355e14 - 1.0) < 1e-9);
 

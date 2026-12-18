@@ -179,6 +179,23 @@ void Workspace::draw_simulation_panel(view::Session& session) {
         }
     }
 
+    // The effects beyond point masses that this build has, each switched on and off.
+    for (const EffectInfo& info : effect_catalogue()) {
+        if (!info.built) {
+            continue;
+        }
+        bool on = simulation.effects().has(info.effect);
+        const std::string label(info.name);
+        if (ImGui::Checkbox(label.c_str(), &on)) {
+            Effects effects = simulation.effects();
+            effects.set(info.effect, on);
+            simulation.set_effects(effects);
+        }
+        wrapped_tooltip(on && !simulation.acting(info.effect)
+                            ? std::format("{}\n\nNothing in this system has it to act through.", info.description)
+                            : std::string(info.description));
+    }
+
     double step = simulation.step_size();
     // "%g": a step of a fraction of a second, which a scenario file may give, is not shown as 0.
     if (ImGui::InputDouble("Step [s]", &step, 0.0, 0.0, "%g", ImGuiInputTextFlags_EnterReturnsTrue) && step > 0.0 &&
@@ -201,6 +218,12 @@ void Workspace::draw_simulation_panel(view::Session& session) {
     text("Momentum          {:.2e}", diagnostics.momentum_error);
     text("Angular momentum  {:.2e}", diagnostics.angular_momentum_error);
     text("Barycentre moved  {}", format_length(diagnostics.barycenter_drift));
+    if (simulation.acting(Effect::figures)) {
+        ImGui::Spacing();
+        paragraph("The shapes of the bodies turn the orbits: the angular momentum the orbits lose would go "
+                  "to the bodies' spins, which are not modelled. The Earth's moving axis changes the energy "
+                  "a little too.");
+    }
     ImGui::End();
 }
 

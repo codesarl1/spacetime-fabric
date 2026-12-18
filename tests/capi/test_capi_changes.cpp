@@ -71,7 +71,9 @@ TEST_CASE("the system can be changed through the C interface, and goes on from t
     CHECK(beta == 1.25);
     CHECK(gamma == 0.75);
 
+    // From the date of the change: the Earth's axis, which turns the Moon, is that of the date.
     stf::Scenario changed = *stf::make_scenario("earth-moon");
+    changed.epoch_jd_tdb = date;
     changed.state.position.set(0, at(before.position, 0));
     changed.state.velocity.set(0, at(before.velocity, 0));
     changed.state.position.set(1, place);
@@ -207,6 +209,7 @@ TEST_CASE("bodies can be put in and taken out through the C interface", "[capi]"
     info.radius = 3.0;
     info.kind = stf::BodyKind::spacecraft;
     stf::add_body(pair, info, {.position = place, .velocity = motion});
+    pair.epoch_jd_tdb = stf_julian_date(simulation.get());
     stf::Simulation engine(pair, {.step = stf_step_size(simulation.get())});
     REQUIRE(stf_step(simulation.get(), 10, 1) == 10);
     for (int i = 0; i < 10; ++i) {

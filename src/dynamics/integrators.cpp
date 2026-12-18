@@ -67,9 +67,10 @@ void set_stage(std::span<const double> y, std::span<const double> increment, dou
 
 // The right-hand side of the equations of motion: d(position)/dt = velocity,
 // d(velocity)/dt = acceleration.
-void derivative(ForceModel& force, std::span<const double> gm, const State& stage, Vec3Array& acceleration,
+void derivative(ForceModel& force, std::span<const double> gm, const State& stage, double time, Vec3Array& acceleration,
                 std::vector<double>& out) {
     const std::size_t n = stage.size();
+    force.set_time(time);
     force.accelerations(gm, stage, acceleration);
     out.resize(6 * n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -92,17 +93,17 @@ double largest_magnitude(std::span<const double> values) {
 
 } // namespace
 
-StepResult RungeKutta4::step(ForceModel& force, std::span<const double> gm, State& state, double dt) {
+StepResult RungeKutta4::step(ForceModel& force, std::span<const double> gm, State& state, double dt, double time) {
     flatten(state, y_);
     const std::size_t m = y_.size();
 
-    derivative(force, gm, state, acceleration_, k1_);
+    derivative(force, gm, state, time, acceleration_, k1_);
     set_stage(y_, k1_, 0.5 * dt, stage_);
-    derivative(force, gm, stage_, acceleration_, k2_);
+    derivative(force, gm, stage_, time + 0.5 * dt, acceleration_, k2_);
     set_stage(y_, k2_, 0.5 * dt, stage_);
-    derivative(force, gm, stage_, acceleration_, k3_);
+    derivative(force, gm, stage_, time + 0.5 * dt, acceleration_, k3_);
     set_stage(y_, k3_, dt, stage_);
-    derivative(force, gm, stage_, acceleration_, k4_);
+    derivative(force, gm, stage_, time + dt, acceleration_, k4_);
 
     for (std::size_t k = 0; k < m; ++k) {
         y_[k] += dt / 6.0 * (k1_[k] + 2.0 * k2_[k] + 2.0 * k3_[k] + k4_[k]);
@@ -122,7 +123,7 @@ void GaussLegendre::reset() noexcept {
     std::ranges::fill(carried_error_, 0.0);
 }
 
-StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, State& state, double dt) {
+StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, State& state, double dt, double time) {
     const ButcherTableau& tableau = *tableau_;
     const auto stages = static_cast<std::size_t>(tableau.stages);
     const std::size_t n = state.size();
@@ -138,7 +139,7 @@ StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, St
     }
 
     // Starting guess for the stage increments: an Euler step to each node, Z_i = c_i h f(y).
-    derivative(force, gm, state, acceleration_, f_[0]);
+    derivative(force, gm, state, time, acceleration_, f_[0]);
     for (std::size_t i = 0; i < stages; ++i) {
         z_[i].resize(m);
         for (std::size_t k = 0; k < m; ++k) {
@@ -159,7 +160,7 @@ StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, St
     while (result.iterations < max_iterations_ && !result.converged) {
         for (std::size_t j = 0; j < stages; ++j) {
             set_stage(y_, z_[j], 1.0, stage_);
-            derivative(force, gm, stage_, acceleration_, f_[j]);
+            derivative(force, gm, stage_, time + tableau.c[j] * dt, acceleration_, f_[j]);
         }
 
         double change = 0.0;

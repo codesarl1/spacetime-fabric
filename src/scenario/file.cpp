@@ -52,6 +52,10 @@ import stf.dynamics;
 //   color = 0.27 0.52 0.95            (red, green and blue, 0 to 1)
 //   position = x y z                  (m)
 //   velocity = x y z                  (m/s)
+//   figure = 6378136.6 0.00108262539 -2.53241e-06    (the field of its shape, may be left out: the
+//                                     reference radius in m, then the zonal harmonics J2, J3, ...)
+//   pole = earth                      (the axis of that field: 'earth' for the Earth's as it turns,
+//                                     or x y z, a fixed direction; the z axis if left out)
 //
 // Numbers are written with as many digits as it takes to read them back unchanged.
 
@@ -112,6 +116,22 @@ std::optional<std::array<Number, 3>> three(std::string_view text) {
     return values;
 }
 
+// Any number of numbers separated by blanks.
+std::optional<std::vector<double>> numbers(std::string_view text) {
+    std::vector<double> values;
+    text = trimmed(text);
+    while (!text.empty()) {
+        const std::size_t end = text.find_first_of(" \t");
+        const auto parsed = number<double>(text.substr(0, end));
+        if (!parsed) {
+            return std::nullopt;
+        }
+        values.push_back(*parsed);
+        text = end == std::string_view::npos ? std::string_view() : trimmed(text.substr(end));
+    }
+    return values;
+}
+
 // One line of text: no line breaks, and no hash sign, which would end it when read back.
 std::string on_one_line(std::string_view text) {
     std::string line(text);
@@ -157,6 +177,19 @@ std::string format_scenario(const Scenario& scenario) {
         text += std::format("color = {} {} {}\n", body.color[0], body.color[1], body.color[2]);
         text += std::format("position = {} {} {}\n", position.x(), position.y(), position.z());
         text += std::format("velocity = {} {} {}\n", velocity.x(), velocity.y(), velocity.z());
+        if (!body.figure.empty()) {
+            text += std::format("figure = {}", body.figure.radius);
+            for (const double coefficient : body.figure.zonal) {
+                text += std::format(" {}", coefficient);
+            }
+            text += '\n';
+            if (body.figure.pole_model == PoleModel::earth) {
+                text += "pole = earth\n";
+            } else {
+                const Vec3 pole = body.figure.pole;
+                text += std::format("pole = {} {} {}\n", pole.x(), pole.y(), pole.z());
+            }
+        }
     }
     return text;
 }
@@ -314,6 +347,25 @@ std::expected<Scenario, std::string> parse(std::string_view text, std::string_vi
             }
             (name == "position" ? position : velocity) = Vec3((*vector)[0], (*vector)[1], (*vector)[2]);
             (name == "position" ? given.position : given.velocity) = true;
+        } else if (name == "figure") {
+            const auto values = numbers(value);
+            if (!values || values->size() < 2 || !((*values)[0] > 0.0)) {
+                return not_a("a radius above zero and at least one zonal harmonic");
+            }
+            body.figure.radius = values->front();
+            body.figure.zonal.assign(values->begin() + 1, values->end());
+        } else if (name == "pole") {
+            if (value == "earth") {
+                body.figure.pole_model = PoleModel::earth;
+            } else {
+                const auto pole = three<double>(value);
+                const Vec3 axis = pole ? Vec3((*pole)[0], (*pole)[1], (*pole)[2]) : Vec3::Zero();
+                if (!(axis.norm() > 0.0)) {
+                    return not_a("'earth' or three numbers, not all zero");
+                }
+                body.figure.pole_model = PoleModel::fixed;
+                body.figure.pole = axis; // as written: it is made a unit vector where it is used
+            }
         } else {
             return std::unexpected(std::format("line {}: a body has no '{}'", line_number, name));
         }

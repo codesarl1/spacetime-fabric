@@ -11,6 +11,7 @@ module;
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -33,6 +34,10 @@ enum class GravityModel {
 struct SimulationOptions {
     GravityModel model = GravityModel::relativistic;
     PpnParameters ppn{};
+    /// What the motion takes into account beyond point masses: every effect this build has,
+    /// unless told otherwise. An effect is used only where the bodies call for it (the Earth's
+    /// shape where the Earth is, say).
+    Effects effects = Effects::all_built();
     /// Integration step [s]; zero means the step the scenario suggests.
     double step = 0.0;
     /// How short a step has to be against the quickest change of any pair of bodies: at most
@@ -122,6 +127,15 @@ public:
     void set_model(GravityModel model);
     void set_ppn(PpnParameters ppn);
 
+    /// The effects beyond point masses that are switched on (SimulationOptions::effects).
+    [[nodiscard]] Effects effects() const noexcept { return effects_; }
+    /// Switches effects on and off from now on; those this build lacks stay off. The
+    /// diagnostics restart from the present state, as for a change of law.
+    void set_effects(Effects effects);
+    /// Whether an effect acts on these bodies now: it is on, and something in the scenario is
+    /// for it to act through.
+    [[nodiscard]] bool acting(Effect effect) const noexcept;
+
     // --- Running ----------------------------------------------------------------------------
 
     /// Advances by one step; `direction` is +1 (forwards) or -1 (backwards in time).
@@ -182,6 +196,7 @@ public:
 
 private:
     [[nodiscard]] ForceModel& force() noexcept;
+    void make_perturbations();
     [[nodiscard]] double inverse_c2() const noexcept;
     [[nodiscard]] std::optional<Impact> met_during_step() const;
     /// The step that would be taken now, and whether it is short enough for the bodies as
@@ -209,6 +224,16 @@ private:
     PpnParameters ppn_;
     NewtonianGravity newtonian_;
     PostNewtonianGravity relativistic_;
+    // The law with the effects that act added to it. Its law is set again on every use, since
+    // a simulation that has been copied or moved has its laws elsewhere; the perturbations are
+    // on the heap and stay where they are. A copy shares them: they do not change.
+    PerturbedGravity gravity_;
+    Effects effects_;
+    struct Acting {
+        Effect effect;
+        std::shared_ptr<const Perturbation> perturbation;
+    };
+    std::vector<Acting> perturbations_;
     GaussLegendre integrator_;
     StepResult last_step_;
 

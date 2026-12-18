@@ -131,6 +131,7 @@ cc day.c -I<prefix>/include -L<prefix>/lib -lstf -Wl,-rpath,<prefix>/lib -o day
 | Where things are | `stf_time`, `stf_julian_date`, `stf_state`, `stf_state_between_steps` |
 | Moving on | `stf_step` (forwards or backwards), `stf_step_size`, `stf_set_step_size`, `stf_steps_taken`, `stf_impact`, `stf_reset` |
 | The law | `stf_model`, `stf_set_model` (Newton or relativity), `stf_ppn`, `stf_set_ppn` |
+| Effects beyond point masses | `stf_effects_count`, `_key`, `_name` (those this build has), `stf_effect`, `stf_effect_acting`, `stf_set_effect` |
 | What it keeps | `stf_conserved_now` (energy, momentum, angular momentum, centre of mass), `stf_clocks` |
 | Changing the system | `stf_set_body_state`, `stf_set_body_gm`, `stf_add_body`, `stf_remove_body` |
 | The field | `stf_clock_slowing`, `stf_pull`, `stf_tide`, `stf_trend_at_body` |

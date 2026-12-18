@@ -16,6 +16,7 @@ module;
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "horizons_data.hpp" // generated from data/horizons/ by cmake/EmbedText.cmake
@@ -38,14 +39,40 @@ namespace gm = constants::de440;
 // planets with moons other than the Earth the entry stands for the whole system (its GM and
 // the position of its barycentre) and is drawn with the planet's radius.
 //
+// The shapes of the Earth and the Sun are those of DE440 (see stf.core:constants): the Earth's
+// zonal harmonics to the fifth degree with its axis moved as DE440 moves it, and the Sun's
+// flattening J2 about its fixed axis. The other entries are points: the planets with moons
+// stand for their whole systems, whose barycentre is not where the planet's shape is.
+//
 // Both lists are made on first use, not when the program starts: their entries hold strings, and
 // a list made at start-up could be read, from another library's start-up, before it is made.
+Figure earth_figure() {
+    namespace de440 = constants::de440;
+    return Figure{.radius = de440::earth_figure_radius,
+                  .zonal = {de440::earth_j2, de440::earth_j3, de440::earth_j4, de440::earth_j5},
+                  .pole_model = PoleModel::earth};
+}
+
+Figure sun_figure() {
+    namespace de440 = constants::de440;
+    return Figure{.radius = de440::sun_figure_radius,
+                  .zonal = {de440::sun_j2},
+                  .pole_model = PoleModel::fixed,
+                  .pole = ecliptic_direction(de440::sun_pole_right_ascension, de440::sun_pole_declination)};
+}
+
+BodyInfo shaped(BodyInfo body, Figure figure) {
+    body.figure = std::move(figure);
+    return body;
+}
+
 const std::array<BodyInfo, 11>& catalogue() {
     static const std::array<BodyInfo, 11> entries = {
-        BodyInfo{"sun", "Sun", 10, gm::gm_sun, 695'700.0e3, {1.00F, 0.86F, 0.42F}, BodyKind::star},
+        shaped(BodyInfo{"sun", "Sun", 10, gm::gm_sun, 695'700.0e3, {1.00F, 0.86F, 0.42F}, BodyKind::star},
+               sun_figure()),
         BodyInfo{"mercury", "Mercury", 199, gm::gm_mercury, 2'439.4e3, {0.62F, 0.60F, 0.58F}},
         BodyInfo{"venus", "Venus", 299, gm::gm_venus, 6'051.8e3, {0.91F, 0.80F, 0.56F}},
-        BodyInfo{"earth", "Earth", 399, gm::gm_earth, 6'371.0084e3, {0.27F, 0.52F, 0.95F}},
+        shaped(BodyInfo{"earth", "Earth", 399, gm::gm_earth, 6'371.0084e3, {0.27F, 0.52F, 0.95F}}, earth_figure()),
         BodyInfo{"moon", "Moon", 301, gm::gm_moon, 1'737.4e3, {0.78F, 0.78F, 0.78F}},
         BodyInfo{"mars", "Mars", 4, gm::gm_mars_system, 3'389.5e3, {0.86F, 0.42F, 0.26F}},
         BodyInfo{"jupiter", "Jupiter", 5, gm::gm_jupiter_system, 69'911.0e3, {0.85F, 0.71F, 0.52F}},

@@ -153,6 +153,16 @@ Json impact_of(const Simulation& simulation) {
             {"in_words", view::describe(*impact, simulation.scenario())}};
 }
 
+Json effects_of(const Simulation& simulation) {
+    Json effects = Json::object();
+    for (const EffectInfo& info : effect_catalogue()) {
+        if (info.built) {
+            effects[std::string(info.key)] = simulation.effects().has(info.effect);
+        }
+    }
+    return effects;
+}
+
 Json state_of(const view::Session& session) {
     const Simulation& simulation = session.simulation();
     const Scenario& scenario = simulation.scenario();
@@ -173,6 +183,12 @@ Json state_of(const view::Session& session) {
     }
     const Diagnostics diagnostics = simulation.diagnostics();
     const Invariants invariants = simulation.invariants();
+    Json acting = Json::array();
+    for (const EffectInfo& info : effect_catalogue()) {
+        if (simulation.acting(info.effect)) {
+            acting.push_back(info.key);
+        }
+    }
     return {{"scenario",
              {{"key", scenario.key},
               {"name", scenario.name},
@@ -184,6 +200,8 @@ Json state_of(const view::Session& session) {
             {"beta", simulation.ppn().beta},
             {"gamma", simulation.ppn().gamma},
             {"step", simulation.step_size()},
+            {"effects", effects_of(simulation)},
+            {"effects_acting", acting},
             {"steps_taken", simulation.steps_taken()},
             {"paused", session.pacer().paused()},
             {"pace", session.pacer().time_warp()},

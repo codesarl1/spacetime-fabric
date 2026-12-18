@@ -47,6 +47,21 @@ using stf::testing::Scratch;
 using stf::testing::vector;
 using namespace stf::testing::commands;
 
+namespace {
+
+// What the commands say of a set of effects: for each that this build has, whether it is on.
+Json effects_on(stf::Effects effects) {
+    Json told = Json::object();
+    for (const stf::EffectInfo& info : stf::effect_catalogue()) {
+        if (info.built) {
+            told[std::string(info.key)] = effects.has(info.effect);
+        }
+    }
+    return told;
+}
+
+} // namespace
+
 TEST_CASE("the state told is the simulation's, to the last bit", "[control][commands]") {
     Driven driven("sun-earth-moon");
     driven.session.simulation().set_step_size(1800.0);
@@ -98,10 +113,13 @@ TEST_CASE("how the simulation runs is set by command", "[control][commands]") {
     const Json set = driven.call(
         "simulation_set",
         {{"law", "newton"}, {"beta", 1.25}, {"gamma", 0.5}, {"step", 600.0}, {"paused", true}, {"pace", -5000.0}});
-    CHECK(
-        set ==
-        Json(
-            {{"law", "newton"}, {"beta", 1.25}, {"gamma", 0.5}, {"step", 600.0}, {"paused", true}, {"pace", -5000.0}}));
+    CHECK(set == Json({{"law", "newton"},
+                       {"beta", 1.25},
+                       {"gamma", 0.5},
+                       {"effects", effects_on(stf::Effects::all_built())},
+                       {"step", 600.0},
+                       {"paused", true},
+                       {"pace", -5000.0}}));
     const stf::Simulation& simulation = driven.session.simulation();
     CHECK(simulation.model() == stf::GravityModel::newtonian);
     CHECK(simulation.ppn() == stf::PpnParameters{.beta = 1.25, .gamma = 0.5});
@@ -128,6 +146,37 @@ TEST_CASE("how the simulation runs is set by command", "[control][commands]") {
     CHECK(driven.fails("simulation_set", {{"beta", 2.5}}).kind == Failure::Kind::bad_arguments);
     CHECK(driven.fails("simulation_set", {{"pace", 1.0e10}}).kind == Failure::Kind::bad_arguments);
     CHECK(simulation.ppn() == stf::PpnParameters{.beta = 1.25, .gamma = 1.0});
+}
+
+TEST_CASE("the effects beyond point masses are switched by command", "[control][commands]") {
+    Driven driven("sun-earth-moon");
+    const stf::Simulation& simulation = driven.session.simulation();
+    // Every effect this build has is on to begin with; state tells which act on these bodies.
+    CHECK(simulation.effects() == stf::Effects::all_built());
+    Json told = driven.call("state");
+    CHECK(told.at("effects") == effects_on(stf::Effects::all_built()));
+    CHECK(told.at("effects_acting").size() == (stf::built(stf::Effect::figures) ? 1U : 0U));
+
+    // Off, and the bodies are points.
+    CHECK(driven.call("simulation_set", {{"effects", {{"figures", false}}}}).at("effects") == effects_on({}));
+    CHECK_FALSE(simulation.effects().has(stf::Effect::figures));
+    CHECK_FALSE(simulation.acting(stf::Effect::figures));
+    told = driven.call("state");
+    CHECK(told.at("effects_acting") == Json::array());
+
+    // On again, if this build has it; refused if it has not.
+    if (stf::built(stf::Effect::figures)) {
+        CHECK(driven.call("simulation_set", {{"effects", {{"figures", true}}}}).at("effects").at("figures") == true);
+        CHECK(simulation.acting(stf::Effect::figures));
+        CHECK(driven.call("state").at("effects_acting") == Json::array({"figures"}));
+    } else {
+        const auto failure = driven.fails("simulation_set", {{"effects", {{"figures", true}}}});
+        CHECK(failure.kind == Failure::Kind::refused);
+        CHECK_THAT(failure.message, ContainsSubstring("STF_EFFECTS"));
+    }
+    // An effect there is not, or not said as on or off, is not taken.
+    CHECK(driven.fails("simulation_set", {{"effects", {{"magic", true}}}}).kind == Failure::Kind::bad_arguments);
+    CHECK(driven.fails("simulation_set", {{"effects", {{"figures", 1}}}}).kind == Failure::Kind::bad_arguments);
 }
 
 TEST_CASE("steps taken by command are the engine's steps", "[control][commands]") {

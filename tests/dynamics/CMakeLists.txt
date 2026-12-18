@@ -8,6 +8,7 @@
 stf_add_test(stf_dynamics_tests
     SOURCES
         test_clocks.cpp
+        test_figures.cpp
         test_forces.cpp
         test_gauss_legendre_tableau.cpp
         test_integrators.cpp

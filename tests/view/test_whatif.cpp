@@ -49,8 +49,9 @@ Scenario moon_at_speed(double factor) {
 }
 
 // When a simulation of the scenario, with Newton's gravity, has two bodies meet.
+// The forecast is for two point masses alone: so is the simulation it is checked against.
 double time_of_impact(const Scenario& scenario) {
-    stf::Simulation simulation(scenario, {.model = stf::GravityModel::newtonian});
+    stf::Simulation simulation(scenario, {.model = stf::GravityModel::newtonian, .effects = {}});
     int steps = 0;
     while (simulation.step().converged) {
         REQUIRE(++steps < 100'000);

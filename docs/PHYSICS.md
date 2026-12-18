@@ -20,7 +20,7 @@ Values and sources were last checked in **December 2026**; the JPL Horizons data
 `data/horizons/` was downloaded on 2026-12-14 (the spacecraft's on 2026-12-15).
 
 Contents: [Conventions](#1-conventions) · [Constants and data](#2-constants-and-data) ·
-[Motion](#3-motion) · [Integration](#4-integration) · [Conserved quantities](#5-conserved-quantities) ·
+[Motion](#3-motion) · [The shapes of the bodies](#32-the-shapes-of-the-bodies) · [Integration](#4-integration) · [Conserved quantities](#5-conserved-quantities) ·
 [Clocks](#6-clocks) · [The metric](#7-the-metric) · [The sheet](#8-what-is-drawn-the-sheet) ·
 [The shells](#81-the-shells) · [The lattice](#9-what-is-drawn-the-lattice) ·
 [Validation](#10-validation) · [A spacecraft](#101-a-spacecraft-ulysses) · [Missions](#102-missions) ·
@@ -57,6 +57,8 @@ the expansion fails; a scenario of that kind would need a different force model 
 | L_C | 1.480 826 867 41 × 10⁻⁸ | IAU 2000 Resolution B1.5 (Irwin & Fukushima 1999). Not an input: the simulation is tested against it. | same |
 | GM of the Sun, planets, Moon, Pluto | see below | JPL DE440: NAIF kernel `gm_de440.tpc` (2022-12-14), from Park et al. 2021, Table 2 | `stf::constants::de440` |
 | Radii | mean radii | Sun: IAU 2015 Resolution B3 (nominal solar radius). Others: IAU WGCCRE report 2015 (Archinal et al. 2018). **For drawing only.** | `src/scenario/catalogue.cpp` |
+| The Earth's shape | reference radius 6 378 136.6 m; J₂ = 1.08262539 × 10⁻³, J₃ = −2.53241 × 10⁻⁶, J₄ = −1.619898 × 10⁻⁶, J₅ = −2.277345 × 10⁻⁷; offsets of its pole Φx = 0.00534″, Φy = −0.01713″ | JPL DE440: the constants in the header of the ephemeris file (RE, J2E to J5E, ROTEX, ROTEY); Park et al. 2021, section 2.5 | `stf::constants::de440` |
+| The Sun's shape | reference radius 696 000 km; J₂ = 2.1961391516529825 × 10⁻⁷; pole at right ascension 286.13°, declination 63.87° | DE440 header (ASUN, J2SUN); the pole from Park et al. 2021, section 3.4 (Archinal et al. 2018) | same |
 | Positions and velocities | at four epochs | JPL Horizons, source DE441: geometric states relative to the solar-system barycentre, ecliptic of J2000.0, TDB | `data/horizons/*.txt`, compiled into the program |
 
 GM values used [m³/s²] (the kernel lists km³/s²; same digits):
@@ -275,6 +277,81 @@ are those above, unchanged; only the initial state is another.
 Tests: `tests/scenario/test_edit.cpp`, `tests/view/test_whatif.cpp` (the forecast's time of
 impact against the simulation's, to 10⁻⁷; the Hill radius; the two outcomes above).
 
+### 3.2 The shapes of the bodies
+
+The Earth is not a sphere: it bulges at the equator, by 21 km on a radius of 6378 km, because
+it spins. A bulge pulls a little differently from a point. The Moon feels it as a slow turning
+of its orbit, about 0.2 degrees a century of its closest point and as much of its plane;
+from the Moon's position as seen by JPL, it is the largest thing a point Earth gets wrong
+(23 km after a year). The Sun bulges far less, but Mercury comes close to it. These are the
+effect **figures**, on unless switched off (Simulation panel, `simulation_set`, `stf run
+--effects`, `stf_set_effect`) and compiled in unless the build leaves it out (`STF_EFFECTS`).
+
+**The field of a shape.** A body that is the same all round its axis has the potential
+
+```
+U = GM/r [ 1 − Σ_{n≥2} J_n (R/r)^n P_n(sin φ) ]
+```
+
+at distance r from its centre and latitude φ above its equator (Park et al. 2021, the terms of
+eq. 28 for the order m = 0). R is the reference radius, P_n the Legendre polynomials, and the
+J_n (zonal harmonics) measured numbers: J₂ the flattening, J₃ a difference between north and
+south, J₄ and J₅ finer. The acceleration is the gradient of the sum. With s = sin φ = r·p/r and
+p the unit vector of the axis, the term of degree n gives
+
+```
+a_n = GM J_n R^n / r^(n+2) [ ((n+1) P_n(s) + s P′_n(s)) r/r − P′_n(s) p ]
+```
+
+which is eq. 28 of Park et al. (2021), rotated out of the body's frame. The polynomials come
+from Bonnet's recursion n P_n = (2n − 1) s P_(n−1) − (n − 1) P_(n−2), their derivatives from
+P′_n = P′_(n−2) + (2n − 1) P_(n−1). Each body pulled by a shape pulls the shape back, so that
+momentum is kept (eq. 29): a_A = −(GM_B/GM_A) a_B. A body without mass is pulled and pulls
+nothing back.
+
+**Which shapes.** The Earth with J₂ to J₅ and the Sun with J₂, the values of DE440 (section 2).
+DE440 has the same Earth harmonics acting on the Moon, the Sun and the planets, and the Sun's
+J₂ on every body: so here. Every pair is included, also where the effect is far below what
+anything measures.
+
+**Which way the Earth's axis points.** The Earth's axis turns: precession, a circle every
+26 000 years, and nutation, a nod of 9″ with the 18.6-year period of the Moon's orbit. As in
+DE440 (Park et al. 2021, eqs. 20 to 25), the axis of date carries the main term of the
+nutation (Δψ = −17.1996″ sin Ω, Δε = 9.2025″ cos Ω, Ω the longitude of the Moon's ascending
+node), is offset by DE440's two estimated small rotations, and is precessed to J2000.0. The
+precession here is that of IAU 2006 (Capitaine, Wallace & Chapront 2003; IERS Conventions
+2010, eq. 5.40), which DE440's long-term model (Vondrák et al. 2011) matches to
+milliarcseconds over the centuries around J2000.0. The Sun's axis is fixed. Every axis is
+prescribed, not moved by the pull on the bulge.
+
+**Inside a body** the series is not its field. Within half the reference radius, where only
+bodies that overlap can be, it is left out; there the body pulls as a point.
+
+**What is conserved.** Momentum and the barycentre, exactly. Energy, with the potential energy
+of the shapes added, exactly while every axis is fixed; the Earth's moving axis changes it by
+2 parts in 10¹² of the Earth and Moon's energy a year. Angular momentum is not: the pulls of a
+shape are not along the line between the bodies, so they turn the orbits, and what the orbits
+give up would go to the bodies' spins, which are not modelled. In the Sun, Earth and Moon over
+a month, 1.5 parts in 10¹².
+
+**Not included** (section 11): the Moon's own shape (DE440 has its field to degree 6, which
+needs the Moon's turning, integrated with the orbits), the tides the Moon and the Sun raise on
+the Earth, one shape pulling on another, the shapes of the other planets (each stands for its
+whole system), and the slow change of the Earth's J₂. The harmonics are taken in Newton's law:
+their relativistic corrections are some 10⁻⁸ of a part that is itself 10⁻³ of the whole.
+
+- **In the code:** `src/dynamics/figures.cpp` (the axes), `figure_gravity.cpp` (the pull,
+  compiled only with the effect), `effects.cpp` (the list of effects); the shapes of the Earth
+  and the Sun in `src/scenario/catalogue.cpp`. A scenario file gives a body a shape with
+  `figure =` and `pole =` (docs/USER_GUIDE.md).
+- **Tests:** `tests/dynamics/test_figures.cpp`: J₂ against its textbook closed form; every
+  degree against the numerical gradient of the potential; the momentum of the whole kept;
+  energy and the angular momentum about a fixed axis kept over twenty orbits while the rest of
+  the angular momentum turns; the mean axis against the IAU 2006 precession angles ψ_A and
+  ω_A, which the code does not use, to 0.1″ over a century each way; the axis at J2000.0
+  against the nutation of eqs. 21 to 24; the Sun's axis against Carrington's elements of the
+  solar equator. Against JPL: section 10.
+
 ## 4. Integration
 
 Implicit Gauss–Legendre Runge–Kutta method with 4 stages, of order 8. The step has a **fixed
@@ -335,6 +412,9 @@ The simulation watches its own accuracy through the integrals of the equations o
 - **Barycentre:** the 1PN centre of mass as defined for the JPL ephemerides (Park et al. 2021,
   section 2), in which each body's GM is weighted by 1 + (v²/2 − ½ Σ GM_k/r_ik)/c².
 - With c → ∞ these are the Newtonian quantities.
+
+With the shapes of the bodies (section 3.2) the energy includes their potential energy, and
+angular momentum is not kept: the orbits trade it with spins that are not modelled.
 
 In the code: `src/dynamics/invariants.cpp`; shown live in the Simulation and Diagnostics
 panels. Tests: `tests/dynamics/test_invariants.cpp`.
@@ -673,6 +753,15 @@ propagated; the difference from JPL's DE441 is:
 | Planets, with general relativity | 0.7 to 5.6 m | 0.09 to 0.28 km | 3.2 to 4.4 km |
 | Planets, Newton alone | up to 9.2 km | up to 99 km | up to 1823 km |
 | Moon, with general relativity | 1.8 km | 23 km | 195 km |
+| Moon, with general relativity and the shapes of the Earth and the Sun | 36 m | 0.38 km | 6.8 km |
+| The same, relative to the Earth | 39 m | 0.50 km | 5.6 km |
+| Mercury relative to the Sun, without and with the shapes | 4.2 and 0.5 m | 107 and 14 m | 0.95 and 0.17 km |
+
+The rows without shapes are point masses alone, the model the rest of this section is about.
+With the shapes, the Moon comes some fifty times closer to JPL's; what is left of its 5.6 km is
+the Moon's own shape and the tides (section 11). The few kilometres all bodies share after ten
+years are the asteroids. The planets' distances from JPL above change by at most 0.13 km with
+the shapes, the Earth's by 0.5 km, as it mirrors the Moon's (81 times smaller).
 
 (The README has the table per body, under Validation.)
 
@@ -752,13 +841,13 @@ short there; the real one is the published height of the pass plus the radius.
 | `voyagers-leaving`, Voyager 2 | 1990-01-01 | 2000-01-01 | 43 547 km | | |
 | `pioneer-10-jupiter` | 1973-11-01 | 1974-01-15 | 38 325 km | 202 246 km | about 204 000 km |
 | `new-horizons-pluto` | 2015-06-15 | 2015-08-15 | 2 341 km | 15 490 km from Pluto and Charon's barycentre | 13 690 km from Pluto's centre |
-| `cassini-earth` | 1999-08-15 | 1999-09-15 | 112 692 km | 7 464 km | 7 542 km |
-| `juno-earth` | 2013-10-01 | 2013-11-15 | 44 855 km | 6 950 km | 6 930 km |
+| `cassini-earth` | 1999-08-15 | 1999-09-15 | 121 701 km | 7 464 km | 7 542 km |
+| `juno-earth` | 2013-10-01 | 2013-11-15 | 44 641 km | 6 951 km | 6 930 km |
 | `parker-solar-probe` (Venus) | 2024-11-01 | 2025-01-15 | 28 460 km | 6 413 km | about 6 430 km |
 | `mangalyaan-mars` | 2014-06-15 | 2014-09-23 | 3 385 km | | |
 | `chandrayaan-1-moon` | 2016-07-03 | 2016-07-10 | 661 km | 1 933 km | about 1 940 km |
-| `chandrayaan-2-moon` | 2019-08-14 06:00 | 2019-08-20 03:00 | 1 822 km | | |
-| `chandrayaan-3-moon` | 2023-08-01 06:00 | 2023-08-05 12:00 | 235 km | | |
+| `chandrayaan-2-moon` | 2019-08-14 06:00 | 2019-08-20 03:00 | 1 820 km | | |
+| `chandrayaan-3-moon` | 2023-08-01 06:00 | 2023-08-05 12:00 | 234 km | | |
 | `artemis-1-moon` | 2022-11-17 | 2022-11-21 12:00 | 72 km | | |
 
 Run on to 2026-01-01, the Voyagers are 2.4 million km (Voyager 1) and 1.4 million km
@@ -767,8 +856,12 @@ Parker Solar Probe comes within 6.86 million km of the Sun's centre on 24 Decemb
 
 - **Where the differences come from** has not been taken apart here: thruster firings too
   small to be called manoeuvres, sunlight and gas (section 10.1 measures such a push on
-  Ulysses), the planets' flattening, and moons, which matter most where a craft passes
-  between them (Voyager 1 passed inside Io's orbit). A craft that passes close to a planet
+  Ulysses), the flattening of the planets beyond the Earth, and moons, which matter most where
+  a craft passes between them (Voyager 1 passed inside Io's orbit). The Earth's shape
+  (section 3.2) is included; of the passes here it changes Cassini's and Juno's, low over the
+  Earth, by 9 000 and 200 km at the comparison, and the others by under 3 km. That it moves Cassini
+  further from JPL's track says that something larger is missing there, not that the shape
+  is wrong: its pass is 78 km lower here than flown. A craft that passes close to a planet
   turns a small error before the pass into a larger one after it.
 - **The heights of the passes** come out within some tens of kilometres for the Earth and
   Venus, where the pass is a few days after the start. Where the start is weeks before, the
@@ -783,10 +876,9 @@ In order of size.
 
 | Left out | Size of the effect | Note |
 |---|---|---|
-| **Shapes of the Earth and Moon; tides** | Moon: 1.8 km after a month, 23 km after a year (0.006 % of its distance) | The Earth's oblateness alone turns the Moon's orbit by about 10⁻⁷ rad a day. **The largest error.** JPL models the gravity fields of both and the tides they raise. |
+| **The Moon's shape and turning; the tides** | Moon: 0.5 km after a year and 5.6 km after ten, relative to the Earth, of what is left with the Earth's shape (section 3.2) | DE440 integrates the Moon's turning with the orbits for its field to degree 6, and the tides that the Moon and the Sun raise on the Earth, which slow the Moon's orbit (3.8 cm a year further out). **The largest error for the Moon.** |
 | Asteroids and Kuiper-belt objects | a few km for every planet after ten years | DE440 includes 343 asteroids, 30 Kuiper-belt objects and a ring for the rest. |
 | Moons of other planets | none on the system's barycentre at this level | Each such planet stands for its whole system (GM and barycentre), as in the JPL ephemerides. The planet itself is not where the barycentre is: up to about 2000 km for Pluto, well under the planet's radius for the others. |
-| The Sun's oblateness (J₂ ≈ 2.2 × 10⁻⁷) | about 0.03″ per century on Mercury's perihelion | Against 42.98″ from relativity. |
 | Frame dragging by the Sun's spin (Lense–Thirring) | about −0.002″ per century on Mercury's perihelion | In DE440; g_0i here carries only the bodies' motion, not their spin. |
 | Second post-Newtonian order | 10⁻¹⁶ of the Newtonian acceleration in the solar system; under 10⁻¹⁰ for the pulsars, 5 × 10⁻⁷ for S2 at its closest, 0.6 % for OJ 287 | (v/c)⁴; section 2.1 has what it does to each of those systems. |
 | Gravitational radiation | none measurable in the solar system; the Hulse–Taylor pair comes 3.5 m closer a year, the double pulsar 7 mm a day | Nothing visible in a run of years. Needs 2.5PN radiation reaction. |

@@ -68,13 +68,18 @@ constexpr std::string_view usage_text =
     "                       such instant (nothing is interpolated), and at the end\n"
     "  --step <time>        The length of a step; the scenario's own unless given\n"
     "  --model <law>        relativity (the default) or newton\n"
+    "  --effects <list>     What the motion takes into account beyond point masses: all\n"
+    "                       (the default: those this build has), none, or names separated\n"
+    "                       by commas, of those that --version lists (figures: the shapes\n"
+    "                       of the Earth and the Sun)\n"
     "  --format <how>       csv (the default) or json (one object a line)\n"
     "  --simd <name>        The implementation of the inner loops: one of those that\n"
     "                       --version lists\n"
     "\n"
     "A time is a number and a unit: s, min, h, d or yr (of 365.25 days); seconds without one.\n"
     "\n"
-    "  --version            The version, and the implementations of the inner loops\n"
+    "  --version            The version, the implementations of the inner loops, and the\n"
+    "                       effects beyond point masses this build has\n"
     "  --help               Show this text\n"
     "\n"
     "What is printed is in SI units, in the scenario's coordinates. A run that had to stop\n"
@@ -88,9 +93,48 @@ struct RunOptions {
     std::optional<double> every;
     std::optional<double> step;
     stf::GravityModel model = stf::GravityModel::relativistic;
+    stf::Effects effects = stf::Effects::all_built();
     bool json = false;
     std::string simd;
 };
+
+// "all", "none", or the keys of effects separated by commas.
+std::expected<stf::Effects, std::string> parse_effects(std::string_view text) {
+    if (text == "all") {
+        return stf::Effects::all_built();
+    }
+    stf::Effects effects;
+    if (text == "none") {
+        return effects;
+    }
+    while (!text.empty()) {
+        const std::size_t comma = text.find(',');
+        const std::string_view key = text.substr(0, comma);
+        const auto effect = stf::find_effect(key);
+        if (!effect) {
+            return std::unexpected(
+                std::format("--effects: there is no effect called '{}' (stf --version lists them)", key));
+        }
+        if (!stf::built(*effect)) {
+            return std::unexpected(
+                std::format("--effects: this build does not have '{}' (stf --version lists those it has)", key));
+        }
+        effects.set(*effect, true);
+        text = comma == std::string_view::npos ? std::string_view() : text.substr(comma + 1);
+    }
+    return effects;
+}
+
+// The effects that act in a simulation, for the summary: "figures", or "none".
+std::string acting_effects(const stf::Simulation& simulation) {
+    std::string keys;
+    for (const stf::EffectInfo& info : stf::effect_catalogue()) {
+        if (simulation.acting(info.effect)) {
+            keys += std::format("{}{}", keys.empty() ? "" : ", ", info.key);
+        }
+    }
+    return keys.empty() ? std::string("none") : keys;
+}
 
 // A time such as "30d", "0.5h" or "86400": in seconds.
 std::optional<double> parse_time(std::string_view text) {
@@ -183,6 +227,13 @@ int print_version() {
                             set.name == stf::kernels::active().name ? " (in use)" : "");
     }
     std::println("inner loops: {}", sets);
+    std::string effects;
+    for (const stf::EffectInfo& info : stf::effect_catalogue()) {
+        if (info.built) {
+            effects += std::format("{}{} ({})", effects.empty() ? "" : ", ", info.key, info.name);
+        }
+    }
+    std::println("effects beyond point masses: {}", effects.empty() ? std::string("none") : effects);
     std::println("Copyright (c) 2026 Jaydeep Saravaiya. Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/");
     std::println("Written with Claude, an AI model by Anthropic. Credits and licences: stf credits");
     return 0;
@@ -233,7 +284,8 @@ int run(const RunOptions& options) {
         std::println(stderr, "error: {}", scenario.error());
         return 1;
     }
-    stf::Simulation simulation(std::move(*scenario), {.model = options.model, .step = options.step.value_or(0.0)});
+    stf::Simulation simulation(
+        std::move(*scenario), {.model = options.model, .effects = options.effects, .step = options.step.value_or(0.0)});
 
     if (!options.json) {
         std::println("time_s,julian_date_tdb,body,x_m,y_m,z_m,vx_m_per_s,vy_m_per_s,vz_m_per_s");
@@ -269,11 +321,13 @@ int run(const RunOptions& options) {
     std::fflush(stdout);
 
     const stf::Diagnostics diagnostics = simulation.diagnostics();
-    std::println(stderr, "{} step{}, {} simulated ({} law, inner loops: {}); the energy changed by {:.1e} of its size",
+    std::println(stderr,
+                 "{} step{}, {} simulated ({} law, effects: {}, inner loops: {}); the energy changed by {:.1e} of "
+                 "its size",
                  simulation.steps_taken(), simulation.steps_taken() == 1 ? "" : "s",
                  stf::format_duration(simulation.time()),
                  options.model == stf::GravityModel::relativistic ? "relativity's" : "Newton's",
-                 stf::kernels::active().name, diagnostics.energy_error);
+                 acting_effects(simulation), stf::kernels::active().name, diagnostics.energy_error);
     if (stopped) {
         if (const auto& impact = simulation.impact()) {
             std::println(stderr, "stopped: {} and {} have met, {} after the start",
@@ -341,6 +395,16 @@ std::expected<RunOptions, std::string> parse_run(std::span<const std::string_vie
             } else {
                 return std::unexpected(std::format("--model needs relativity or newton; got '{}'", law.value_or("")));
             }
+        } else if (argument == "--effects") {
+            const auto list = value();
+            if (!list) {
+                return std::unexpected("--effects needs all, none or the names of effects");
+            }
+            auto effects = parse_effects(*list);
+            if (!effects) {
+                return std::unexpected(effects.error());
+            }
+            options.effects = *effects;
         } else if (argument == "--format") {
             const auto how = value();
             if (how == "csv" || how == "json") {

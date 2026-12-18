@@ -39,7 +39,7 @@ Json state(Host& host, const Json&) {
 
 Json simulation_set(Host& host, const Json& arguments) {
     if (arguments.empty()) {
-        refuse("nothing to set was given: law, beta, gamma, step, paused or pace");
+        refuse("nothing to set was given: law, beta, gamma, effects, step, paused or pace");
     }
     view::Session& session = *host.session;
     Simulation& simulation = session.simulation();
@@ -52,6 +52,20 @@ Json simulation_set(Host& host, const Json& arguments) {
         ppn.gamma = arguments.value("gamma", ppn.gamma);
         simulation.set_ppn(ppn);
     }
+    if (const auto asked = arguments.find("effects"); asked != arguments.end()) {
+        Effects effects = simulation.effects();
+        for (const auto& [key, on] : asked->items()) {
+            const std::optional<Effect> effect = find_effect(key); // (the schema has only those there are)
+            if (!effect) {
+                refuse(std::format("there is no effect called \"{}\"", key));
+            }
+            if (on.get<bool>() && !built(*effect)) {
+                refuse(std::format("this build does not have the effect \"{}\" (the CMake option STF_EFFECTS)", key));
+            }
+            effects.set(*effect, on.get<bool>());
+        }
+        simulation.set_effects(effects);
+    }
     if (const auto step = arguments.find("step"); step != arguments.end()) {
         simulation.set_step_size(step->get<double>());
     }
@@ -62,8 +76,9 @@ Json simulation_set(Host& host, const Json& arguments) {
         session.pacer().set_time_warp(pace->get<double>());
     }
     return {{"law", word_of(laws, simulation.model())}, {"beta", simulation.ppn().beta},
-            {"gamma", simulation.ppn().gamma},          {"step", simulation.step_size()},
-            {"paused", session.pacer().paused()},       {"pace", session.pacer().time_warp()}};
+            {"gamma", simulation.ppn().gamma},          {"effects", effects_of(simulation)},
+            {"step", simulation.step_size()},           {"paused", session.pacer().paused()},
+            {"pace", session.pacer().time_warp()}};
 }
 
 Json simulation_step(Host& host, const Json& arguments) {

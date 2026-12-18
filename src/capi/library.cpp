@@ -11,6 +11,7 @@
 
 #include <Eigen/Core>
 
+#include <array>
 #include <cstddef>
 #include <cstdlib>
 #include <format>
@@ -61,6 +62,41 @@ const std::vector<std::string>& kernel_names() {
     return names;
 }
 
+// The effects this build has, in the order of the catalogue.
+const std::vector<const stf::EffectInfo*>& built_effects() {
+    static const std::vector<const stf::EffectInfo*> effects = [] {
+        std::vector<const stf::EffectInfo*> result;
+        for (const stf::EffectInfo& info : stf::effect_catalogue()) {
+            if (info.built) {
+                result.push_back(&info);
+            }
+        }
+        return result;
+    }();
+    return effects;
+}
+
+// Their keys and names with an end, as C wants them.
+const std::vector<std::string>& effect_texts(bool names) {
+    static const auto texts = [] {
+        std::array<std::vector<std::string>, 2> result;
+        for (const stf::EffectInfo* info : built_effects()) {
+            result[0].emplace_back(info->key);
+            result[1].emplace_back(info->name);
+        }
+        return result;
+    }();
+    return texts[names ? 1 : 0];
+}
+
+const char* effect_text(std::size_t index, bool name) {
+    const std::vector<std::string>& texts = effect_texts(name);
+    if (index >= texts.size()) {
+        return fail<const char*>(nullptr, std::format("there is no effect {}: this build has {}", index, texts.size()));
+    }
+    return texts[index].c_str();
+}
+
 const ScenarioTexts* scenario_at(std::size_t index) {
     const std::vector<ScenarioTexts>& texts = scenario_texts();
     if (index >= texts.size()) {
@@ -105,6 +141,18 @@ double stf_gravitational_constant(void) {
 
 double stf_astronomical_unit(void) {
     return stf::constants::au;
+}
+
+size_t stf_effects_count(void) {
+    return guarded<std::size_t>(0, [] { return built_effects().size(); });
+}
+
+const char* stf_effects_key(size_t index) {
+    return guarded<const char*>(nullptr, [&] { return effect_text(index, false); });
+}
+
+const char* stf_effects_name(size_t index) {
+    return guarded<const char*>(nullptr, [&] { return effect_text(index, true); });
 }
 
 size_t stf_kernels_count(void) {
