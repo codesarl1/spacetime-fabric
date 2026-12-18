@@ -2,10 +2,13 @@
 
 ## Supported versions
 
-Spacetime Fabric has not had a release yet. Fixes are made on the `main` branch only.
+Fixes are made on the `main` branch and go into the next release. Before version 1.0 only the
+newest release is supported.
 
 | Version | Supported |
 |---|---|
+| The newest release | yes |
+| Older releases | no |
 | `main` | yes |
 
 ## Reporting a vulnerability

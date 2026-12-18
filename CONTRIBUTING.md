@@ -66,6 +66,24 @@ everything but the display in a fraction of the time.
 - The body, after a blank line, says why, and anything a reviewer should know: what was
   measured, what was not tested, what was left for later.
 
+## Making a release
+
+Releases are made by CI from a version tag, by those who can push to the repository:
+
+1. Set the version in `CMakeLists.txt` (`project(spacetime_fabric VERSION x.y.z ...)`) and in
+   `CITATION.cff` (`version`, and `date-released`).
+2. In [CHANGELOG.md](CHANGELOG.md), head the *Unreleased* section `[x.y.z] - YYYY-MM-DD`,
+   start an empty *Unreleased* above it, and add the version's link at the bottom.
+3. Commit that on `main`, then tag the commit and push the tag:
+   `git tag -a vx.y.z -m "Spacetime Fabric x.y.z"` and `git push origin vx.y.z`.
+
+CI then builds and tests everything on the three systems as it does for `main`. When all of it
+has passed, its `release` job checks that the tag, `CMakeLists.txt`, `CITATION.cff` and the
+changelog give the same version, and publishes the GitHub release: the changelog's section as
+its notes, the three packages, `SHA256SUMS`, and an attestation for each package of where it
+was built. A tag with a suffix, such as `v0.2.0-rc.1`, makes a pre-release, with notes from a
+changelog section headed `[0.2.0-rc.1]`.
+
 ## Where things are
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the program is put together, and

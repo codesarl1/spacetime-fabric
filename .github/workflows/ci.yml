@@ -6,12 +6,14 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Continuous integration: build and test on macOS, Linux and Windows with upstream LLVM, and
-# package the programs of each (kept with the run, to be attached to a release by hand).
+# package the programs of each (kept with the run). For a version tag (v1.2.3) the packages
+# are then published as a GitHub release: CONTRIBUTING.md says how to make one.
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   # By hand, from the Actions tab: the same, with the interface tests on Windows as well.
   workflow_dispatch:
@@ -28,6 +30,10 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+# Reading the repository is all the jobs need, except the release (below).
+permissions:
+  contents: read
 
 env:
   LLVM_VERSION: "23"
@@ -281,3 +287,90 @@ jobs:
           path: ${{ env.ARCHIVE }}
           archive: false
           if-no-files-found: error
+
+  # For a version tag, once everything above has passed: the GitHub release, with the changelog's
+  # section for the version as its notes, the three packages, their checksums, and an
+  # attestation for each package that it was built here from the tag.
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [format, headless, application]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to publish the release
+      id-token: write # for the certificate that signs the attestations
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # The tag (v1.2.3, or v1.2.3-rc.1 for a pre-release), CMakeLists.txt, CITATION.cff and
+      # the changelog give the same version.
+      - name: Check the version and write the notes
+        shell: bash
+        run: |
+          version=$(sed -n 's/^    VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -n 1)
+          tag="$GITHUB_REF_NAME"
+          case "$tag" in
+            "v$version") prerelease=false ;;
+            "v$version"-*) prerelease=true ;;
+            *) echo "The tag $tag is not v$version, the version in CMakeLists.txt."; exit 1 ;;
+          esac
+          if ! grep -qx "version: $version" CITATION.cff; then
+            echo "CITATION.cff does not give the version $version."; exit 1
+          fi
+          heading="## [${tag#v}] - "
+          awk -v heading="$heading" '
+            index($0, "## [") == 1 { if (found) exit; found = index($0, heading) == 1; next }
+            /^\[.*\]: http/ { next } # the links of the version headings, at the end
+            found' CHANGELOG.md > notes.md
+          if [ -z "$(tr -d '[:space:]' < notes.md)" ]; then
+            echo "CHANGELOG.md has no section headed \"$heading<date>\", or it is empty."; exit 1
+          fi
+          # Links to the repository's own files, relative in the changelog, lead to them at the tag.
+          sed -i -E "s#]\(([^):]+)\)#](https://github.com/$GITHUB_REPOSITORY/blob/$tag/\1)#g" notes.md
+          cat >> notes.md <<EOF
+
+          ---
+
+          How to start the programs, and what each system needs: the README's
+          [Download](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#download) section.
+          \`SHA256SUMS\` has the checksum of each package, and
+          \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\` checks that a package was built
+          by this repository's CI from this tag.
+          EOF
+          cat notes.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "PRERELEASE=$prerelease" >> "$GITHUB_ENV"
+
+      # The packages are archives uploaded as they are, so they are not unpacked on the way.
+      - name: Fetch the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: spacetime-fabric-*
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+      - name: Check the packages and write their checksums
+        shell: bash
+        run: |
+          cd dist
+          ls -l
+          [ "$(ls | wc -l)" -eq 3 ] || { echo "There should be three packages."; exit 1; }
+          unzip -tq "spacetime-fabric-$VERSION-macos-arm64.zip"
+          tar -tzf "spacetime-fabric-$VERSION-linux-x86_64.tar.gz" > /dev/null
+          unzip -tq "spacetime-fabric-$VERSION-windows-x86_64.zip"
+          sha256sum spacetime-fabric-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Attest where the packages were built
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/spacetime-fabric-*
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease="$PRERELEASE" \
+            --title "Spacetime Fabric ${GITHUB_REF_NAME#v}" --notes-file notes.md

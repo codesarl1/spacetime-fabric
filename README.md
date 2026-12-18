@@ -110,6 +110,13 @@ The programs are not signed, so the first time the system warns about them:
   under System Settings → Privacy & Security → Open Anyway.
 - **Windows** shows "Windows protected your PC": choose More info → Run anyway.
 
+To check a download, `SHA256SUMS` beside the packages has the checksum of each:
+`shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS, `sha256sum -c SHA256SUMS
+--ignore-missing` on Linux. Each package also has an attestation, signed through GitHub, that
+it was built by this repository's CI from the release's tag; [GitHub's command
+line](https://cli.github.com) checks it with `gh attestation verify <file> --repo
+codesarl1/spacetime-fabric`.
+
 ## Quick start
 
 To build it yourself, on macOS with [Homebrew](https://brew.sh):
