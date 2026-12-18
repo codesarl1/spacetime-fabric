@@ -13,6 +13,7 @@ module;
 #include <implot.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <span>

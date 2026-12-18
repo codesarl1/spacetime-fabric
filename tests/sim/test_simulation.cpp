@@ -237,14 +237,16 @@ TEST_CASE("the conserved quantities stay put", "[sim][simulation]") {
 
     // The changes in joules, newton-seconds and joule-seconds are the relative ones times the
     // quantities (the invariants are G times them; momentum is measured against the sum of
-    // the bodies' own).
-    Simulation fresh(sun_earth_moon());
+    // the bodies' own). A pulsar and its companion in steps of half an hour, a fifteenth of
+    // their orbit, so that the energy changes by more than its rounding.
+    Simulation fresh(*stf::make_scenario("hulse-taylor"), {.step = 1800.0});
     const stf::Invariants start = fresh.invariants(); // what the changes are counted from
-    for (int i = 0; i < 24 * 30; ++i) {
+    for (int i = 0; i < 96; ++i) {
         fresh.step();
     }
     const stf::Diagnostics later = fresh.diagnostics();
-    REQUIRE(later.energy_error != 0.0);
+    INFO("energy changed by " << later.energy_error);
+    REQUIRE(std::abs(later.energy_error) > 1e-14);
     CHECK_THAT(later.energy_change,
                Catch::Matchers::WithinRel(later.energy_error * std::abs(start.energy) / stf::constants::G, 1e-12));
     CHECK_THAT(later.angular_momentum_change,
