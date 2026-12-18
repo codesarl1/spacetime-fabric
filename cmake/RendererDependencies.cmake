@@ -213,6 +213,10 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
         # Abseil, inside Dawn, sets its own C runtime on Windows: the DLL unless told otherwise.
         # Every library linked together has to use the same one.
         set(ABSL_MSVC_STATIC_RUNTIME ${STF_STATIC_RUNTIME})
+        # Windows: the shader compiler (d3dcompiler_47.dll) and the Vulkan loader from System32,
+        # where every Windows 10 and 11 has them. Otherwise Dawn looks for them beside each
+        # program, where only its own build folder has a copy: none of ours, nor the package.
+        set(DAWN_FORCE_SYSTEM_COMPONENT_LOAD ON)
 
         set(DAWN_ENABLE_METAL ${_dawn_metal})
         set(DAWN_ENABLE_D3D12 ${_dawn_d3d12})
