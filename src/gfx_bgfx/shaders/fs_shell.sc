@@ -66,5 +66,6 @@ void main()
 	brightness = max(brightness, u_shell_look[2].y * on_plane);
 
 	// Added to what is there.
-	gl_FragColor = vec4(v_color0.rgb * (share * brightness), 1.0);
+	STF_EXACT vec4 shown = vec4(v_color0.rgb * (share * brightness), 1.0);
+	gl_FragColor = shown;
 }

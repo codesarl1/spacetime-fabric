@@ -50,7 +50,8 @@ void main()
 		}
 		float fraction = clamp(depth / u_sheet[2].w, 0.0, 1.0);
 		float phase = 64.0 * fraction;
-		gl_FragColor = vec4(fraction, abs(2.0 * fract(phase) - 1.0), abs(2.0 * fract(phase + 0.25) - 1.0), 1.0);
+		STF_EXACT vec4 coded = vec4(fraction, abs(2.0 * fract(phase) - 1.0), abs(2.0 * fract(phase + 0.25) - 1.0), 1.0);
+		gl_FragColor = coded;
 		return;
 	}
 
@@ -79,5 +80,6 @@ void main()
 	vec3 color = mix(surface, line_color, 0.8 * lines);
 	// Grid lines stay solid when the surface between them is made more transparent.
 	float opacity = mix(u_sheet[4].w, max(u_sheet[4].w, 0.9), lines);
-	gl_FragColor = vec4(to_srgb(color), fade * opacity);
+	STF_EXACT vec4 shown = vec4(to_srgb(color), fade * opacity);
+	gl_FragColor = shown;
 }

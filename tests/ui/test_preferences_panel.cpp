@@ -153,6 +153,24 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     application.preferences.vsync = true;
     application.frames(session, 2);
 
+    // The most pictures a second: one of the usual limits, and none again.
+    pick("Frame rate limit", "60 a second");
+    wanted = workspace.take_preferences();
+    REQUIRE(wanted.has_value());
+    expected = in_use;
+    expected.frame_limit = 60;
+    CHECK(*wanted == expected);
+    application.preferences.frame_limit = 60;
+    application.frames(session, 2);
+    pick("Frame rate limit", "60 a second"); // which it is
+    CHECK_FALSE(workspace.take_preferences().has_value());
+    pick("Frame rate limit", "None");
+    wanted = workspace.take_preferences();
+    REQUIRE(wanted.has_value());
+    CHECK(wanted->frame_limit == 0);
+    application.preferences.frame_limit = 0;
+    application.frames(session, 2);
+
     // The graphics interface: one of this machine's by name, or whichever is best, where there
     // are two or more. Each is offered once, whatever number of devices offer it.
     REQUIRE_FALSE(application.adapters.empty());
@@ -207,6 +225,7 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     // ...and all of it at once when they are not.
     application.preferences.shader_math = ShaderMath::exact_geometry;
     application.preferences.vsync = false;
+    application.preferences.frame_limit = 144;
     application.preferences.gpu_api = adapter.api;
     application.frames(session, 2);
     press("Preferences", "Defaults");
@@ -236,5 +255,77 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     REQUIRE(workspace.show_panel("preferences"));
     application.frames(session, 3);
     CHECK(in_front("Preferences"));
+    CHECK(application.renderer->error_count() == 0);
+}
+
+TEST_CASE("the Preferences panel says what compiled shaders are kept, and deletes them when asked",
+          "[ui][gpu][window][preferences]") {
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / std::format("stf-panel-shaders-{}", STF_TEST_RENDERER);
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    for (const std::string_view name : {"0123456789abcdef.shader", "fedcba9876543210.shader", "notes.txt"}) {
+        std::ofstream(folder / name) << "kept";
+    }
+    Application application;
+    application.shader_cache = folder;
+    Session session = session_of("earth-moon");
+    application.frames(session, 3);
+    REQUIRE(application.workspace.show_panel("Preferences"));
+    application.frames(session, 3);
+    REQUIRE(in_front("Preferences"));
+
+    press("Preferences", "preferences>Delete");
+    application.frames(session, 2);
+    CHECK(stf::gfx::kept_shaders(folder).files == 0);
+    CHECK(fs::exists(folder / "notes.txt"));                           // what is not a compiled shader stays
+    CHECK_FALSE(application.workspace.take_preferences().has_value()); // no preference changes
+    check_laid_out("Preferences");
+    CHECK(application.renderer->error_count() == 0);
+
+    std::error_code ignored;
+    fs::remove_all(folder, ignored);
+}
+
+TEST_CASE("the Preferences panel asks for what the mouse is to do", "[ui][gpu][window][preferences][mouse]") {
+    using stf::view::Drag;
+    Application application;
+    Session session = session_of("earth-moon");
+    application.frames(session, 3);
+    Workspace& workspace = application.workspace;
+    REQUIRE(workspace.show_panel("Preferences"));
+    application.frames(session, 3);
+    REQUIRE(in_front("Preferences"));
+    const auto pick = [&](const char* chooser, std::string_view entry) {
+        press("Preferences", std::string("preferences>") + chooser);
+        application.frames(session, 2);
+        press("##Combo_00", entry);
+        application.frames(session, 2);
+    };
+
+    pick("Left drag", "Move");
+    auto wanted = workspace.take_preferences();
+    REQUIRE(wanted.has_value());
+    stf::view::MouseControls expected;
+    expected.left = Drag::move;
+    CHECK(wanted->controls == expected);
+
+    pick("Shift + drag", "As without Shift");
+    wanted = workspace.take_preferences();
+    REQUIRE(wanted.has_value());
+    CHECK(wanted->controls.shift == Drag::nothing);
+    CHECK(wanted->controls.left == Drag::turn); // the application had not taken the first yet
+
+    application.preferences.controls.middle = Drag::zoom; // as the application has it
+    application.frames(session, 2);
+    press("Preferences", "preferences>Invert zoom");
+    application.frames(session, 2);
+    wanted = workspace.take_preferences();
+    REQUIRE(wanted.has_value());
+    expected = {};
+    expected.middle = Drag::zoom;
+    expected.invert_zoom = true;
+    CHECK(wanted->controls == expected);
+    check_laid_out("Preferences");
     CHECK(application.renderer->error_count() == 0);
 }

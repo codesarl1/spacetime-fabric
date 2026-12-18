@@ -59,6 +59,7 @@ Json preferences_of(const view::Preferences& preferences) {
             {"gpu_api", gfx::to_string(preferences.gpu_api)},
             {"shader_arithmetic", gfx::to_string(preferences.shader_math)},
             {"vsync", preferences.vsync},
+            {"frame_limit", preferences.frame_limit},
             {"kernels", preferences.kernels},
             {"typeface", preferences.typeface}};
 }
@@ -188,6 +189,7 @@ Json preferences_set(Host& host, const Json& arguments) {
         wanted.shader_math = *known;
     }
     wanted.vsync = arguments.value("vsync", wanted.vsync);
+    wanted.frame_limit = arguments.value("frame_limit", wanted.frame_limit); // within bounds: the schema holds it
     if (const auto kernels = named("kernels", "set of inner loops", choices.kernels)) {
         wanted.kernels = *kernels;
     }

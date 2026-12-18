@@ -105,7 +105,8 @@ A person can watch, and take the mouse, while a program drives: both change the 
 session, and what a command changes is in the next frame. A command is carried out between
 two frames, on the thread that draws; the lines are read on a thread of their own, which
 neither touches the session nor holds up the picture. So one message is answered per frame:
-sixty a second with a display that takes sixty pictures, more with `--no-vsync`.
+sixty a second with a display that takes sixty pictures, more with `--no-vsync`, fewer under
+a frame limit (`--frame-limit`, or the `frame_limit` preference).
 
 Two things are different from `stf serve`:
 
@@ -231,8 +232,8 @@ document to that list.
 | `panel_list` | nothing | The panels of the interface by their names, and whether each is open (it may be a tab behind another). (reads only) |
 | `panel_show` | `panel` | Opens one of the panels of the interface, by its name, and brings its tab to the front. |
 | `panel_hide` | `panel` | Closes one of the panels of the interface, by its name, as its close button does; panel_show opens it again. |
-| `preferences_get` | nothing | Which of the alternatives it is built with the program uses: the rendering library, the graphics interface, how exactly the shaders compute, whether pictures keep step with the display, the inner loops and the typeface; and what there is to choose from for each. (reads only) |
-| `preferences_set` | `renderer`?, `gpu_api`?, `shader_arithmetic`?, `vsync`?, `kernels`?, `typeface`? | Asks for other preferences, as the Preferences panel does; give what is to change. |
+| `preferences_get` | nothing | Which of the alternatives it is built with the program uses: the rendering library, the graphics interface, how exactly the shaders compute, whether pictures keep step with the display, the most pictures drawn a second (0 for no limit), the inner loops and the typeface; and what there is to choose from for each. (reads only) |
+| `preferences_set` | `renderer`?, `gpu_api`?, `shader_arithmetic`?, `vsync`?, `frame_limit`?, `kernels`?, `typeface`? | Asks for other preferences, as the Preferences panel does; give what is to change. |
 | `quit` | nothing | Ends the program, as closing its window does. |
 
 A few things are worth knowing before the first call:

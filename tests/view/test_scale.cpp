@@ -90,6 +90,11 @@ TEST_CASE("the scale bar is a round length that fits the room given", "[view][sc
 
 TEST_CASE("lengths are put in words in kilometres, astronomical units and light-years", "[view][scale]") {
     CHECK(describe_length(0.25) == "0.25 m");
+    // Below a centimetre, in millimetres down to ångströms rather than in powers of ten.
+    CHECK(describe_length(0.004) == "4 mm");
+    CHECK(describe_length(1.2e-9) == "1.2 nm");
+    CHECK(describe_length(-3.0e-10) == "-3 \u00c5");
+    CHECK(describe_length(0.0) == "0 m");
     CHECK(describe_length(1.0) == "1 m");
     CHECK(describe_length(500.0) == "500 m");
     CHECK(describe_length(1000.0) == "1 km");

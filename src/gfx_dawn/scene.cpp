@@ -39,6 +39,7 @@ import stf.gfx;
 namespace stf::gfx {
 
 void DawnRenderer::render_scene(const SceneFrame& frame) {
+    finish_preparing(); // the pipelines that draw it
     const std::uint32_t width = std::clamp<std::uint32_t>(frame.width, 1, max_picture_size);
     const std::uint32_t height = std::clamp<std::uint32_t>(frame.height, 1, max_picture_size);
     ensure_scene_target(width, height);

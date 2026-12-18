@@ -14,6 +14,7 @@
 module;
 
 #include <array>
+#include <chrono>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -34,10 +35,15 @@ struct Options {
     bool list_scenarios = false;
     bool list_simd = false;
     stf::gfx::RendererOptions renderer; // of which the API (unless automatic) and vsync (unless on) were asked for
+    std::optional<int> frame_limit;     // pictures a second at most (0: no limit); none: as the preferences have it
     // how exactly the shaders compute; none: as the preferences have it
     std::optional<stf::gfx::ShaderMath> shader_math;
     std::string renderer_name; // the rendering library to draw with; empty: as the preferences have it
     std::string preferences;   // the file the preferences are kept in; empty: the per-user one
+    // where compiled shaders are kept between runs; empty: the per-user cache (none for an automated run)
+    std::string shader_cache;
+    bool keep_shaders = true;        // compiled shaders are kept between runs at all
+    bool clear_shader_cache = false; // delete the compiled shaders kept, then exit
     // a built-in one's key, one of the user's by its file's name, or a file; empty: the default
     std::string scenario;
     std::string scenarios_dir;       // where the user's own scenarios are; empty: the per-user place
@@ -90,6 +96,7 @@ int list_gpus(const Options& options);
 int list_scenarios(const Options& options);
 int list_simd();
 int list_fonts();
+int clear_shader_cache(const Options& options);
 
 // What the preferences of a run are made of.
 struct RunPreferences {
@@ -124,6 +131,16 @@ namespace stf::app {
 // Where the arrangement of the panels is kept between runs: the platform's place for per-user
 // settings. Empty if there is none or it cannot be created; the arrangement is then not kept.
 [[nodiscard]] std::string layout_file();
+
+// Where the shaders a renderer compiles are kept between runs: the directory asked for, or
+// "shaders" in the per-user cache. Empty if none is to be kept: when asked not to, and in an
+// automated run (--frames, --run-for) unless it is told where.
+[[nodiscard]] std::filesystem::path shader_cache_directory(const Options& options);
+
+// Returns at `deadline`, or as soon after it as the system's clock allows: within about a
+// millisecond, where a plain sleep may take until the next tick of a coarse clock (15.6 ms on
+// Windows).
+void wait_until(std::chrono::steady_clock::time_point deadline);
 
 // Writes a picture to a PNG file.
 [[nodiscard]] std::expected<void, std::string> write_png(const stf::gfx::Image& image, const std::string& path);

@@ -34,4 +34,5 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
             stf::implot
             glfw)
     target_compile_definitions(stf_ui_${_renderer}_tests PRIVATE STF_TEST_RENDERER="${_renderer}")
+    stf_place_dawn_runtime(stf_ui_${_renderer}_tests)
 endforeach()

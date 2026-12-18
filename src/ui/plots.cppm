@@ -18,6 +18,7 @@ module;
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <format>
 #include <functional>
 #include <limits>
@@ -45,7 +46,20 @@ struct PlotSeries {
     std::span<const double> x;
     std::span<const double> y;
     Describe describe_y = {}; ///< its values in words, if not the plot's own way
+    /// Another value at each x, said after the plotted one under the mouse ("(1.2e-16 relative)")
+    std::span<const double> also = {};
+    Describe describe_also = {};
+    ImVec4 color = IMPLOT_AUTO_COL; ///< the colour of its line; the next of the colour map unless given
 };
+
+/// Writes a mark of an axis as a plain number (ImPlotFormatter): the axes are in units chosen
+/// so that their numbers need no powers of ten. What rounding leaves of a mark at zero is 0.
+inline int plain_mark(double value, char* buffer, int size, void* /*unused*/) {
+    if (std::abs(value) < 1.0e-12) {
+        value = 0.0;
+    }
+    return std::snprintf(buffer, static_cast<std::size_t>(size), "%g", value);
+}
 
 inline std::string plain_number(double value) {
     return std::isfinite(value) ? std::format("{:.4g}", value) : std::string("-");
@@ -165,7 +179,15 @@ inline void plot_readout(std::span<const PlotSeries> series, const PlotView& vie
                     const std::string shown(label.substr(0, label.find("##"))); // without what keeps it apart
                     ImGui::TextColored(reading.color, "%s", shown.c_str());
                     ImGui::SameLine();
-                    ImGui::TextUnformatted(say_y(reading.value, reading.series).c_str());
+                    std::string said = say_y(reading.value, reading.series);
+                    if (const PlotSeries& one = *reading.series; !one.also.empty() && one.describe_also) {
+                        const double also = detail::value_at({.label = one.label, .x = one.x, .y = one.also}, mouse.x);
+                        if (std::isfinite(also)) {
+                            said += ' ';
+                            said += one.describe_also(also);
+                        }
+                    }
+                    ImGui::TextUnformatted(said.c_str());
                 }
                 ImGui::TextDisabled("scroll: zoom  drag: move  right-drag: a box  double-click: all");
                 ImGui::EndTooltip();
@@ -219,7 +241,10 @@ inline void plot_readout(std::span<const PlotSeries> series, const PlotView& vie
 inline void plot_series(std::span<const PlotSeries> series, const PlotView& view, const char* x_name,
                         const Describe& describe_x, const Describe& describe_y) {
     for (const PlotSeries& one : series) {
-        ImPlot::PlotLine(one.label, one.x.data(), one.y.data(), static_cast<int>(std::min(one.x.size(), one.y.size())));
+        ImPlotSpec spec;
+        spec.LineColor = one.color;
+        ImPlot::PlotLine(one.label, one.x.data(), one.y.data(), static_cast<int>(std::min(one.x.size(), one.y.size())),
+                         spec);
     }
     plot_readout(series, view, x_name, describe_x, describe_y);
 }

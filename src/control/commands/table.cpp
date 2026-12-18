@@ -406,7 +406,8 @@ std::vector<Command> make_table() {
               "How the program runs",
               "Which of the alternatives it is built with the program uses: the rendering library, the graphics "
               "interface, how exactly the shaders compute, whether pictures keep step with the display, the "
-              "inner loops and the typeface; and what there is to choose from for each.",
+              "most pictures drawn a second, the inner loops and the typeface; and what there is to choose from "
+              "for each.",
               nothing,
               reads | display, preferences_get),
         entry("preferences_set",
@@ -419,6 +420,7 @@ std::vector<Command> make_table() {
                    "gpu_api":{"type":"string","description":"The graphics interface, such as \"metal\" or \"vulkan\", or \"auto\" for the best there is"},
                    "shader_arithmetic":{"type":"string","description":"Which of the shaders' arithmetic is done exactly as written"},
                    "vsync":{"type":"boolean","description":"Whether pictures are presented in step with the display"},
+                   "frame_limit":{"type":"integer","minimum":0,"maximum":1000,"description":"The most pictures drawn a second, with or without vsync; 0 for no limit"},
                    "kernels":{"type":"string","description":"The implementation of the inner loops, such as \"scalar\" or \"highway\""},
                    "typeface":{"type":"string","description":"The typeface of the interface"}},
                    "additionalProperties":false})",

@@ -128,6 +128,9 @@ RunPreferences start_preferences(const Options& options) {
     if (!options.renderer.vsync) {
         run.in_use.vsync = false;
     }
+    if (options.frame_limit) {
+        run.in_use.frame_limit = *options.frame_limit;
+    }
     if (!options.simd.empty()) {
         run.in_use.kernels = options.simd;
     }
@@ -203,6 +206,44 @@ std::string layout_file() {
     std::error_code error;
     std::filesystem::create_directories(directory, error);
     return error ? std::string() : (directory / "layout.ini").string();
+}
+
+namespace {
+
+// The directory asked for, or "shaders" in the per-user cache; empty if there is neither.
+std::filesystem::path shader_cache_asked_for(const Options& options) {
+    if (!options.shader_cache.empty()) {
+        return options.shader_cache;
+    }
+    const std::filesystem::path cache = stf::view::cache_directory();
+    return cache.empty() ? cache : cache / "shaders";
+}
+
+} // namespace
+
+std::filesystem::path shader_cache_directory(const Options& options) {
+    if (!options.keep_shaders || (options.shader_cache.empty() && (options.frames || options.run_for))) {
+        return {};
+    }
+    return shader_cache_asked_for(options);
+}
+
+int clear_shader_cache(const Options& options) {
+    const std::filesystem::path folder = shader_cache_asked_for(options);
+    if (folder.empty()) {
+        std::println(stderr, "error: this system names no place for a cache; give one with --shader-cache <dir>");
+        return 1;
+    }
+    const stf::gfx::KeptShaders forgotten = stf::gfx::forget_shaders(folder);
+    const stf::gfx::KeptShaders left = stf::gfx::kept_shaders(folder);
+    std::println("Deleted {} from {}", forgotten.files > 0 ? forgotten.description() : "nothing", folder.string());
+    if (left.files > 0) {
+        // Another copy of the program has them open: they go when it has done with them.
+        std::println(stderr, "error: {} could not be deleted (in use by a running copy of the program?)",
+                     left.description());
+        return 1;
+    }
+    return 0;
 }
 
 std::expected<void, std::string> write_png(const stf::gfx::Image& image, const std::string& path) {

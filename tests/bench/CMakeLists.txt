@@ -48,6 +48,7 @@ if(TARGET stf_renderers)
         stf::spacetime
         stf::view)
     stf_configure_target(stf_render_bench)
+    stf_place_dawn_runtime(stf_render_bench)
 
     # A short run as a test: every library of the build draws every picture, the pictures are
     # the same (the program fails otherwise) and each library gets its columns.

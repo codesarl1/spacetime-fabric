@@ -49,11 +49,46 @@ weighs against bgfx there in advance: its shader compiler has no switch for exac
 with Direct3D, so the defect found here on Metal may be waiting on Windows without a remedy
 of the kind used here.
 
+**On Windows.** The defect was waiting there, and the shaders themselves now carry the remedy
+(see [Not done for the other APIs](#exact-shader-arithmetic)). Dawn had a problem of its own
+there: through Direct3D it hands its shaders, translated to HLSL when the program starts, to
+a Microsoft compiler. FXC, which is all Direct3D 11 has, takes half a minute over the
+sheet's and more than three over the lines on it. DXC takes a fifth of a second over the
+same. Dawn reaches DXC only when it is built for it (`DAWN_USE_BUILT_DXC`, which builds DXC
+from its sources, an LLVM of its own); all that needs at run time is `dxcompiler.dll`, which
+Microsoft publishes, built and signed, with every release of DXC, free to give out with a
+program. It is open source, and from DXC 1.8.2502 on it signs the shaders itself, as
+Direct3D asks, which before only `dxil.dll` did, a library of Microsoft's that is not. So
+Dawn is compiled as if it had built DXC; the build downloads release 1.10.2611 from GitHub,
+checked against its SHA-256, and puts its `dxcompiler.dll` beside the programs and into the
+package (`STF_DXC_DIRECTORY` names another, such as the Windows SDK's); and Dawn on Direct3D
+12 starts the application in about a second, on an NVIDIA RTX 3070 laptop GPU and on WARP
+alike. A program without it beside it tells Dawn to use FXC, which works, slowly.
+
+Two things make the wait shorter where it is long, and say what it is. Dawn keeps what it
+compiles when it is given a place (`RendererOptions::shader_cache`; the application's
+per-user cache unless told otherwise): its cache is asked by a key that names the shader,
+the adapter, its driver, the toggles and Dawn's own version, and keeps one file a key. And
+the scene's eight pipelines are made on Dawn's own threads (`CreateRenderPipelineAsync`), side
+by side: the application draws its interface meanwhile, with what is being compiled in place
+of the picture, and `render_scene` waits for whatever is not done. The interface's own
+pipeline and the one that puts the picture in the window are made first, before the scene's
+are begun, as they would otherwise wait behind them (on Direct3D 11, 24 s of a black window).
+On Direct3D 11 the first start took 6 min 48 s: seven of the pipelines were done in 24 s, and
+the rest was FXC over the one that draws lines on the sheet, which no number of threads
+shortens. The next start took 0.9 s. On Direct3D 12 with DXC the cache takes a start from
+0.8 s to 0.65 s. bgfx stays first on Windows, as it was made while Dawn took minutes there.
+
+A compile cannot be stopped, and a Dawn device that is destroyed waits for those under way.
+So a renderer that is replaced while it compiles (another API chosen in the Preferences panel)
+only lets go of the window (`Renderer::let_go_of_window`) and is destroyed once it has
+finished, and a program that ends meanwhile hides its window and exits without waiting.
+
 ## Choosing
 
 | Where | How |
 |---|---|
-| When the program is built | `STF_RENDERERS`: `dawn`, `bgfx`, `dawn;bgfx` or `none`. The first named is the one used unless another is asked for. The `dev` and `release` presets build both. |
+| When the program is built | `STF_RENDERERS`: `dawn`, `bgfx`, `dawn;bgfx` or `none`. The first named is the one used unless another is asked for; on Windows bgfx comes first, and bgfx alone is the default (see above). The `dev` and `release` presets build both. |
 | When it is started | `--renderer dawn` or `--renderer bgfx`; `--list-gpu` lists the adapters of each. |
 | While it runs | The Preferences panel: the renderer is replaced between two frames, like for another GPU API. The choice is remembered. |
 | In tests | `--switch-renderer <n>` changes to the next library after n frames. |
@@ -214,7 +249,10 @@ for 1130 frames a second of the whole interface that nobody saw.
 That last is not a way for a program to behave, whoever's habit it is. The application now
 waits out the rest of 4 ms when a frame that was to keep step with the display comes back
 sooner (no display takes frames faster), and a test holds it to that: bgfx with a hidden
-window then draws 180 frames a second. `--no-vsync` still means what it says.
+window then draws 180 frames a second. `--no-vsync` still means what it says. A frame limit
+(`--frame-limit`, or the Preferences panel) holds either to fewer, to within a frame a second:
+on Windows the wait is a high-resolution timer, where a plain sleep would end on the system's
+15.6 ms tick.
 
 ## Exact shader arithmetic
 
@@ -311,11 +349,21 @@ not exact. At high resolutions the cost of exact is real (see [Drawing](#drawing
 exact geometry is the setting for a display where it does not fit into a frame.
 
 **Not done for the other APIs.** With Dawn, `strictMath` also reaches Direct3D 11 and 12 (as
-the compiler's IEEE strictness); Dawn has no such feature for Vulkan and OpenGL. With bgfx
-nothing is done for any API but Metal: Direct3D's shaders are compiled when the program is
-built, by `shaderc`, which has no switch for strictness, and SPIR-V and GLSL allow a
-multiplication and an addition to be fused unless told otherwise, which `shaderc` does not
-tell them. Whether any of that shows in a picture is not known: none of it has run.
+the compiler's IEEE strictness); Dawn has no such feature for Vulkan and OpenGL. With bgfx,
+Direct3D's shaders are compiled when the program is built, by `shaderc`, which has no switch
+for strictness, and SPIR-V and GLSL allow a multiplication and an addition to be fused unless
+told otherwise, which `shaderc` does not tell them.
+
+With Direct3D 12 it showed: the lines on the sheet were up to 3 pixels from where the CPU puts
+them where the sheet is deep, and a black hole's well was not as deep as it is. The shaders
+now say it themselves. A value declared `STF_EXACT` (`src/gfx_bgfx/shaders/frame.sh`) is HLSL's
+`precise`, which FXC computes as written, and so is everything it is computed from: where a
+vertex lands, and the colour a fragment shader gives. With that, bgfx on Direct3D 12 passes
+the tests of the sheet's lines and of the black hole's depth. One test fails there for both
+renderers, the flat grid's: on that NVIDIA GPU two pictures of the same thing differ by one
+level of the value shading, Dawn's as bgfx's, so it is the API or the driver. With
+Vulkan and OpenGL `STF_EXACT` is nothing yet, and the tests of exactness have not been run
+through them.
 
 ## The shells
 
@@ -362,16 +410,17 @@ which the other rows came out 15 to 20 % slower than recorded there):
 | | Dawn | bgfx |
 |---|---|---|
 | Metal (macOS) | yes; **run** | yes; **run** |
-| Direct3D 12 (Windows) | yes | yes |
-| Direct3D 11 (Windows) | yes | yes |
-| Vulkan (Windows, Linux) | yes | yes |
+| Direct3D 12 (Windows) | yes; **run**, the tests (DXC; seven minutes of starting with FXC) | yes; **run**, the tests |
+| Direct3D 11 (Windows) | yes; **run** the application (FXC: 6 min 48 s the first time, 0.9 s from the cache) | yes; **run** |
+| Vulkan (Windows, Linux) | yes; **run** on Windows | yes; **run** on Windows |
 | OpenGL (Linux) | yes | yes, 4.3 |
-| OpenGL (Windows) | no; Direct3D 11 is its fallback | yes, 4.3 |
+| OpenGL (Windows) | no; Direct3D 11 is its fallback | yes, 4.3; **run** |
 | OpenGL ES (Linux) | yes | yes, 3.0 |
 | OpenGL (macOS) | no | no: Apple's stops at 4.1 |
-| On the CPU | whatever adapter of that kind the system has (WARP on Windows, Mesa on Linux), by `--gpu-software` | WARP with Direct3D, by `--gpu-software`; elsewhere only if the system's driver is one |
+| On the CPU | whatever adapter of that kind the system has (WARP on Windows, **run** through Direct3D 12; Mesa on Linux), by `--gpu-software` | WARP with Direct3D, by `--gpu-software` (**run**); elsewhere only if the system's driver is one |
 
-Only the two cells marked have been run. "Yes" otherwise means: the library has it, our build
+The cells marked have been run: on macOS on an Apple M4, on Windows 11 on an NVIDIA RTX 3070
+laptop GPU (the Windows cells). "Yes" otherwise means: the library has it, our build
 files turn it on, and our renderer has code for what differs (the depth range and the
 orientation of pictures in OpenGL, for one). `STF_GPU_APIS` chooses which are compiled in,
 for both.
@@ -427,9 +476,11 @@ line of sight.
 
 ## Not measured, not verified
 
-- **Anything but Metal on an Apple M4.** Direct3D, Vulkan, OpenGL and CPU rendering have not
-  been run with either renderer; bgfx's shaders have never been compiled for them. The CI
-  workflow builds both renderers on Windows and Linux, and has itself not run yet.
+- **Linux, and Windows beyond one machine.** On Windows, one laptop (an NVIDIA RTX 3070 and
+  Intel UHD graphics) has run what the [table](#gpu-apis-each-reaches) marks; the timings
+  above are all of the Mac. Linux has run only in CI, on software Vulkan.
+- **Dawn's tests through Direct3D 11.** It has only FXC, and its first start takes nearly
+  seven minutes: longer than a test is given. The application has run through it.
 - **Frames in a visible window**: pacing with the display, latency, resizing, a
   high-density display. The screen was locked.
 - **Start-up on a machine that has never run the program.** The operating system keeps

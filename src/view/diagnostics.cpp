@@ -56,6 +56,9 @@ void conservation_series(const History& history, ConservationSeries& out) {
     out.momentum.resize(count);
     out.angular_momentum.resize(count);
     out.barycenter.resize(count);
+    out.energy_change.resize(count);
+    out.momentum_change.resize(count);
+    out.angular_momentum_change.resize(count);
     for (std::size_t i = 0; i < count; ++i) {
         const Diagnostics& diagnostics = history.diagnostics(i);
         out.days[i] = history.time(i) / constants::day;
@@ -63,6 +66,9 @@ void conservation_series(const History& history, ConservationSeries& out) {
         out.momentum[i] = diagnostics.momentum_error;
         out.angular_momentum[i] = diagnostics.angular_momentum_error;
         out.barycenter[i] = diagnostics.barycenter_drift;
+        out.energy_change[i] = diagnostics.energy_change;
+        out.momentum_change[i] = diagnostics.momentum_change;
+        out.angular_momentum_change[i] = diagnostics.angular_momentum_change;
     }
 }
 

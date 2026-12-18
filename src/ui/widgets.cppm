@@ -49,6 +49,11 @@ constexpr const char* about_title = "About Spacetime Fabric"; // a window of its
 ImFont* heading_font();
 void load_fonts(std::string_view name);
 
+// Defined in markdown.cpp. A document written in the part of Markdown the program's own
+// documents use, laid out to the width of the window it is drawn in; its links open in the
+// browser. The text must live as long as the program (it is read once).
+void markdown(std::string_view document);
+
 // A paragraph that wraps at the edge of the panel.
 void paragraph(std::string_view content) {
     ImGui::PushTextWrapPos(0.0F);

@@ -118,11 +118,19 @@ constexpr std::string_view usage_text =
     "  --gpu-api <name>   Use one API: metal, d3d12, d3d11, vulkan, opengl, opengles\n"
     "  --gpu-software     Use a CPU (software) adapter\n"
     "  --no-vsync         Do not wait for the display between frames\n"
+    "  --frame-limit <n>  Draw at most n pictures a second (1 to 1000), with or without\n"
+    "                     --no-vsync; 0 for no limit\n"
     "  --shader-math <how>  How the GPU carries out the arithmetic of the shaders: exact (as\n"
     "                     written, everywhere), geometry (as written where things are placed,\n"
     "                     as it likes where they are coloured: nearly as fast as fast) or fast\n"
     "                     (as it likes: the sheet is then drawn less exactly)\n"
     "  --fast-shader-math The same as --shader-math fast\n"
+    "  --shader-cache <dir>  Keep the shaders Dawn compiles for the GPU in this directory, so\n"
+    "                     that later starts need not compile them again (by default in the\n"
+    "                     per-user cache; an automated run keeps none unless given one)\n"
+    "  --no-shader-cache  Keep no compiled shaders: compile them anew at every start\n"
+    "  --clear-shader-cache  Delete the compiled shaders kept from earlier starts (in the\n"
+    "                     per-user cache, or in the --shader-cache directory), then exit\n"
     "  --preferences <file>  Remember what is chosen in the Preferences panel in this file\n"
     "                     instead of the one for this user, and start with what it holds.\n"
     "                     Options given here count for this run and come first\n"
@@ -197,6 +205,15 @@ std::expected<Options, std::string> parse_arguments(int argc, char** argv) {
             options.flat_grid = false;
         } else if (argument == "--cut-shells") {
             options.cut_shells = true;
+        } else if (argument == "--clear-shader-cache") {
+            options.clear_shader_cache = true;
+        } else if (argument == "--no-shader-cache") {
+            options.keep_shaders = false;
+        } else if (const auto cache = is("--shader-cache"); !cache || *cache) {
+            if (!cache) {
+                return std::unexpected(cache.error());
+            }
+            options.shader_cache = value;
         } else if (argument == "--fast-shader-math") {
             options.shader_math = stf::gfx::ShaderMath::fast;
         } else if (const auto math = is("--shader-math"); !math || *math) {
@@ -260,6 +277,14 @@ std::expected<Options, std::string> parse_arguments(int argc, char** argv) {
                 return std::unexpected(std::format("--frames needs a positive integer, got '{}'", value));
             }
             options.frames = *parsed;
+        } else if (const auto limit = is("--frame-limit"); !limit || *limit) {
+            const auto parsed = limit ? parse_number<int>(value) : std::nullopt;
+            if (!parsed || *parsed < 0 || *parsed > stf::view::most_frames_a_second) {
+                return std::unexpected(std::format("--frame-limit needs a whole number of pictures a second from 0 "
+                                                   "(no limit) to {}, got '{}'",
+                                                   stf::view::most_frames_a_second, value));
+            }
+            options.frame_limit = *parsed;
         } else if (const auto run_for = is("--run-for"); !run_for || *run_for) {
             const auto parsed = run_for ? parse_number<double>(value) : std::nullopt;
             if (!parsed || *parsed <= 0.0) {

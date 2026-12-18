@@ -22,10 +22,13 @@ export namespace stf {
 
 /// How well the simulation is conserving what it should conserve. All zero at the start.
 struct Diagnostics {
-    double energy_error = 0.0;           ///< change of the total energy, relative to its size
-    double momentum_error = 0.0;         ///< change of the total momentum, relative to the sum of |momenta|
-    double angular_momentum_error = 0.0; ///< change of the total angular momentum, relative
-    double barycenter_drift = 0.0;       ///< departure of the barycentre from uniform motion [m]
+    double energy_error = 0.0;            ///< change of the total energy, relative to its size
+    double momentum_error = 0.0;          ///< change of the total momentum, relative to the sum of |momenta|
+    double angular_momentum_error = 0.0;  ///< change of the total angular momentum, relative
+    double barycenter_drift = 0.0;        ///< departure of the barycentre from uniform motion [m]
+    double energy_change = 0.0;           ///< change of the total energy [J]
+    double momentum_change = 0.0;         ///< size of the change of the total momentum [N s]
+    double angular_momentum_change = 0.0; ///< size of the change of the total angular momentum [J s]
 };
 
 /// A record of the recent past: positions and velocities of all bodies and the diagnostics,

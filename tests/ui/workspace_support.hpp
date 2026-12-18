@@ -92,6 +92,9 @@ struct Application {
         auto created = stf::gfx::create_renderer(STF_TEST_RENDERER, window.handle);
         REQUIRE(created.has_value());
         renderer = std::move(*created);
+        // Ready to draw the scene from the first frame, as in a run of the program of so many
+        // frames: until then the viewport shows how far the renderer has got instead.
+        renderer->finish_preparing();
         adapters = stf::gfx::list_adapters(STF_TEST_RENDERER);
     }
 
@@ -120,7 +123,8 @@ struct Application {
                             .renderers = stf::gfx::renderer_names(),
                             .preferences = preferences,
                             .default_preferences = default_preferences,
-                            .preferences_file = preferences_file});
+                            .preferences_file = preferences_file,
+                            .shader_cache = shader_cache});
             ImGui::Render();
             renderer->end_frame();
             ++drawn;
@@ -134,6 +138,7 @@ struct Application {
     stf::view::Preferences preferences;         // what the workspace is told is in use
     stf::view::Preferences default_preferences; // and what the program's own choices are
     std::string preferences_file;
+    std::filesystem::path shader_cache; // where compiled shaders are kept, as the panel is told
     Workspace workspace;
 };
 

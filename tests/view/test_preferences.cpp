@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -58,6 +59,7 @@ TEST_CASE("preferences start exact, automatic and in step with the display", "[v
     CHECK(preferences.gpu_api == GpuApi::automatic);
     CHECK(preferences.shader_math == ShaderMath::exact);
     CHECK(preferences.vsync);
+    CHECK(preferences.frame_limit == 0); // no limit but the display's
     CHECK(preferences.kernels.empty());
     CHECK(preferences.typeface.empty());
     CHECK(preferences == Preferences{});
@@ -100,12 +102,14 @@ TEST_CASE("preferences are written as the lines that differ from the program's o
     chosen.gpu_api = GpuApi::metal;
     chosen.shader_math = ShaderMath::fast;
     chosen.vsync = false;
+    chosen.frame_limit = 60;
     chosen.kernels = "highway";
     chosen.typeface = "b612";
     CHECK(stf::view::preferences_text(chosen, build) == nothing + "renderer = bgfx\n"
                                                                   "gpu-api = metal\n"
                                                                   "shader-arithmetic = fast\n"
                                                                   "vsync = off\n"
+                                                                  "frame-limit = 60\n"
                                                                   "kernels = highway\n"
                                                                   "typeface = b612\n");
 
@@ -113,11 +117,13 @@ TEST_CASE("preferences are written as the lines that differ from the program's o
     Preferences other_build = build;
     other_build.kernels = "highway";
     other_build.vsync = false;
+    other_build.frame_limit = 60;
     CHECK(stf::view::preferences_text(chosen, other_build) == nothing + "renderer = bgfx\n"
                                                                         "gpu-api = metal\n"
                                                                         "shader-arithmetic = fast\n"
                                                                         "typeface = b612\n");
-    CHECK(stf::view::preferences_text(build, other_build) == nothing + "vsync = on\nkernels = eigen\n");
+    CHECK(stf::view::preferences_text(build, other_build) ==
+          nothing + "vsync = on\nframe-limit = off\nkernels = eigen\n");
     // So with the arithmetic: a build whose own choice is the fast one is told of exact, not of fast.
     Preferences fast_build = build;
     fast_build.shader_math = ShaderMath::fast;
@@ -134,6 +140,7 @@ TEST_CASE("preferences are read back from their text", "[view][preferences]") {
     chosen.gpu_api = GpuApi::d3d12;
     chosen.shader_math = ShaderMath::exact_geometry;
     chosen.vsync = false;
+    chosen.frame_limit = 144;
     chosen.kernels = "xsimd";
     chosen.typeface = "classic";
     const auto read = stf::view::parse_preferences(stf::view::preferences_text(chosen, build), build);
@@ -241,4 +248,94 @@ TEST_CASE("preferences are kept in a file and found there again", "[view][prefer
     CHECK(directory.preferences == build);
     REQUIRE(directory.ignored.size() == 1);
     CHECK(directory.ignored[0] == "cannot read '" + scratch.path.string() + "'");
+}
+
+TEST_CASE("a limit on pictures a second is a whole number from 1 to 1000, or off", "[view][preferences]") {
+    Preferences limited = build;
+    limited.frame_limit = 120;
+    CHECK(stf::view::parse_preferences("frame-limit = 30\n", build).preferences.frame_limit == 30);
+    CHECK(stf::view::parse_preferences("frame-limit = 1\n", build).preferences.frame_limit == 1);
+    CHECK(stf::view::parse_preferences("frame-limit = 1000\n", build).preferences.frame_limit == 1000);
+    CHECK(stf::view::parse_preferences("frame-limit = off\n", limited).preferences.frame_limit == 0);
+    CHECK(stf::view::most_frames_a_second == 1000);
+
+    // Anything else changes nothing and is reported.
+    for (const char* const value : {"0", "1001", "-60", "60fps", "60.5", "fast", "on", ""}) {
+        CAPTURE(value);
+        const auto read = stf::view::parse_preferences(std::string("frame-limit = ") + value + "\n", limited);
+        CHECK(read.preferences.frame_limit == 120);
+        REQUIRE(read.ignored.size() == 1);
+        CHECK(read.ignored[0].starts_with("line 1: 'frame-limit = "));
+    }
+}
+
+TEST_CASE("what the mouse does is kept as lines of its own, and read back", "[view][preferences][mouse]") {
+    const std::string nothing = stf::view::preferences_text(build, build);
+    Preferences chosen = build;
+    chosen.controls.left = stf::view::Drag::move;
+    chosen.controls.right = stf::view::Drag::zoom;
+    chosen.controls.middle = stf::view::Drag::turn;
+    chosen.controls.shift = stf::view::Drag::nothing;
+    chosen.controls.invert_zoom = true;
+    chosen.controls.zoom_step = 5;
+    const std::string text = stf::view::preferences_text(chosen, build);
+    CHECK(text == nothing + "drag-left = move\n"
+                            "drag-right = zoom\n"
+                            "drag-middle = turn\n"
+                            "drag-shift = nothing\n"
+                            "invert-zoom = on\n"
+                            "zoom-step = 5\n");
+    const auto read = stf::view::parse_preferences(text, build);
+    CHECK(read.preferences == chosen);
+    CHECK(read.ignored.empty());
+
+    // As the program has it unless told otherwise: nothing to write.
+    CHECK(build.controls == stf::view::MouseControls{});
+    CHECK(stf::view::preferences_text(build, build) == nothing);
+
+    // What cannot be understood changes nothing and is reported.
+    for (const char* const line : {"drag-left = fly", "drag-shift = ", "drag-left = Turn", "drag-sideways = turn",
+                                   "invert-zoom = yes", "zoom-step = 0", "zoom-step = 51", "zoom-step = 10%"}) {
+        CAPTURE(line);
+        const auto refused = stf::view::parse_preferences(std::string(line) + "\n", chosen);
+        CHECK(refused.preferences == chosen);
+        CHECK(refused.ignored.size() == 1);
+    }
+    CHECK(stf::view::parse_preferences("zoom-step = 1\n", build).preferences.controls.zoom_step == 1);
+    CHECK(stf::view::parse_preferences("zoom-step = 50\n", build).preferences.controls.zoom_step == 50);
+}
+
+TEST_CASE("the mouse's settings say what a drag does and how far the wheel zooms", "[view][preferences][mouse]") {
+    using stf::view::Drag;
+    stf::view::MouseControls controls;
+    // As before there were settings: the left button turns, the others and Shift move.
+    CHECK(controls.drag(0, false) == Drag::turn);
+    CHECK(controls.drag(1, false) == Drag::move);
+    CHECK(controls.drag(2, false) == Drag::move);
+    CHECK(controls.drag(0, true) == Drag::move);
+    CHECK(controls.zoom_factor(1.0) == 0.85);
+    CHECK(std::abs(controls.zoom_factor(-2.0) - 1.0 / (0.85 * 0.85)) < 1e-12);
+    CHECK(controls.description() == "Left-drag to turn; right- or middle-drag to move.\n"
+                                    "Shift-drag to move. Scroll to zoom. Double-click a body to follow it.");
+
+    controls.left = Drag::move;
+    controls.right = Drag::nothing;
+    controls.middle = Drag::turn;
+    controls.shift = Drag::nothing; // Shift changes nothing
+    CHECK(controls.drag(0, true) == Drag::move);
+    CHECK(controls.drag(1, true) == Drag::nothing);
+    CHECK(controls.drag(2, true) == Drag::turn);
+    controls.shift = Drag::zoom;
+    CHECK(controls.drag(1, true) == Drag::zoom);
+    CHECK(controls.description() == "Middle-drag to turn; left-drag to move.\n"
+                                    "Shift-drag to zoom. Scroll to zoom. Double-click a body to follow it.");
+
+    controls.invert_zoom = true;
+    controls.zoom_step = 50;
+    CHECK(controls.zoom_factor(1.0) == 2.0); // away from the user: further, by the same step
+    CHECK(controls.zoom_factor(-1.0) == 0.5);
+    controls.left = controls.right = controls.middle = Drag::zoom;
+    CHECK(controls.description() == "Drag with any button to zoom.\n"
+                                    "Shift-drag to zoom. Scroll to zoom (away to come closer). Double-click a body "
+                                    "to follow it.");
 }

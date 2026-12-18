@@ -16,6 +16,7 @@ stf_add_library(ui
         fabric_panel.cpp
         fonts.cpp
         graph_panel.cpp
+        markdown.cpp
         panels.cpp
         simulation_panel.cpp
         viewport.cpp

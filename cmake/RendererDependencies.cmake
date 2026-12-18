@@ -36,7 +36,6 @@ stf_fetch(imgui
 
 add_library(stf_imgui STATIC
     "${imgui_SOURCE_DIR}/imgui.cpp"
-    "${imgui_SOURCE_DIR}/imgui_demo.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
     "${imgui_SOURCE_DIR}/imgui_tables.cpp"
     "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
@@ -126,6 +125,32 @@ function(stf_quiet_targets directory)
     foreach(_subdirectory IN LISTS _subdirectories)
         stf_quiet_targets("${_subdirectory}")
     endforeach()
+endfunction()
+
+# stf_place_dawn_runtime(<target>): puts what Dawn loads when a program starts beside a program
+# that may draw with it: DXC on Windows (see Dawn below); nothing anywhere else. Programs are
+# in the folder of the CMakeLists.txt that makes them, and each folder gets one copy, made
+# before the first of its programs is linked.
+function(stf_place_dawn_runtime target)
+    if(NOT STF_DXC_DLLS)
+        return()
+    endif()
+    file(RELATIVE_PATH _folder "${PROJECT_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+    string(MAKE_C_IDENTIFIER "stf_dawn_runtime_${_folder}" _copy)
+    if(NOT TARGET ${_copy})
+        set(_placed "")
+        foreach(_dll IN LISTS STF_DXC_DLLS)
+            get_filename_component(_name "${_dll}" NAME)
+            list(APPEND _placed "${CMAKE_CURRENT_BINARY_DIR}/${_name}")
+        endforeach()
+        add_custom_command(OUTPUT ${_placed}
+            COMMAND "${CMAKE_COMMAND}" -E copy ${STF_DXC_DLLS} "${CMAKE_CURRENT_BINARY_DIR}"
+            DEPENDS ${STF_DXC_DLLS}
+            COMMENT "Putting DXC beside the programs in ${_folder}"
+            VERBATIM)
+        add_custom_target(${_copy} DEPENDS ${_placed})
+    endif()
+    add_dependencies(${target} ${_copy})
 endfunction()
 
 # ---------------------------------------------------------------------------------------------
@@ -240,6 +265,81 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
 
         add_subdirectory("${dawn_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_deps/dawn" EXCLUDE_FROM_ALL SYSTEM)
     endblock()
+
+    # Windows: Direct3D 12 compiles Dawn's shaders with DXC, Microsoft's compiler for it, rather
+    # than with FXC, the one for Direct3D 11, which takes minutes over the sheet's (DXC a fifth
+    # of a second). Dawn's way to DXC is to build it from its sources, an LLVM of its own
+    # (DAWN_USE_BUILT_DXC); but what it does with it is load dxcompiler.dll when it makes a
+    # device, and Microsoft publishes that, built and signed, with each release of DXC. So Dawn
+    # is compiled as if it had built DXC, and the release pinned here goes beside the programs
+    # (stf_place_dawn_runtime) and into the package. A program without it beside it tells Dawn
+    # to use FXC (src/gfx_dawn/adapters.cpp). Direct3D 11 has only FXC.
+    #
+    # dxcompiler.dll alone, which is open source (the LLVM Release License): from DXC 1.8.2502 on
+    # it signs the shaders it compiles itself, as Direct3D asks, which before only dxil.dll did,
+    # a library of Microsoft's own that is not open source. STF_DXC_DIRECTORY may name another
+    # DXC (the Windows SDK's Redist/D3D/x64 has one); it is to be 1.8.2502 or newer.
+    set(STF_DXC_DLLS "")
+    if(WIN32 AND _dawn_d3d12)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
+            set(_dxc_arch x64)
+        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+            set(_dxc_arch arm64)
+        else()
+            set(_dxc_arch "")
+        endif()
+        set(STF_DXC_DIRECTORY "" CACHE PATH
+            "Windows: another DXC for Dawn on Direct3D 12, the folder of its dxcompiler.dll (1.8.2502 or newer); empty: the release this build pins, downloaded")
+        set(_dxc_releases "https://github.com/microsoft/DirectXShaderCompiler/releases")
+        set(_dxc_directory "${STF_DXC_DIRECTORY}")
+        set(STF_DXC_LICENSE "${dawn_SOURCE_DIR}/third_party/directx-shader-compiler/LICENSE")
+        if(NOT _dxc_directory AND _dxc_arch)
+            stf_fetch_file(_dxc_archive dxc_2026_11_26.zip
+                URL "${_dxc_releases}/download/v1.10.2611/dxc_2026_11_26.zip"
+                SHA256 c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113)
+            # Taken out of the archive once: the library for this machine's kind and its licence.
+            set(_dxc_directory "${STF_DEPS_CACHE}/dxc-1.10.2611/${_dxc_arch}")
+            if(NOT EXISTS "${_dxc_directory}/dxcompiler.dll" OR NOT EXISTS "${_dxc_directory}/LICENSE-LLVM.txt")
+                set(_dxc_unpacked "${STF_DEPS_CACHE}/dxc-1.10.2611/unpacked")
+                file(REMOVE_RECURSE "${_dxc_unpacked}")
+                file(ARCHIVE_EXTRACT INPUT "${_dxc_archive}" DESTINATION "${_dxc_unpacked}"
+                    PATTERNS "bin/${_dxc_arch}/dxcompiler.dll" "LICENSE-LLVM.txt")
+                file(COPY "${_dxc_unpacked}/bin/${_dxc_arch}/dxcompiler.dll" "${_dxc_unpacked}/LICENSE-LLVM.txt"
+                    DESTINATION "${_dxc_directory}")
+                file(REMOVE_RECURSE "${_dxc_unpacked}")
+            endif()
+            set(STF_DXC_LICENSE "${_dxc_directory}/LICENSE-LLVM.txt")
+        endif()
+        set(STF_DXC_VERSION "")
+        if(_dxc_directory AND EXISTS "${_dxc_directory}/dxcompiler.dll")
+            # Its version, which the library says of itself.
+            file(TO_NATIVE_PATH "${_dxc_directory}/dxcompiler.dll" _dxc_native)
+            execute_process(COMMAND powershell -NoProfile -NonInteractive -Command
+                    "(Get-Item -LiteralPath '${_dxc_native}').VersionInfo.FileVersion"
+                OUTPUT_VARIABLE _dxc_said ERROR_QUIET TIMEOUT 60)
+            if(_dxc_said MATCHES "([0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?)")
+                set(STF_DXC_VERSION "${CMAKE_MATCH_1}")
+            endif()
+        endif()
+        if(NOT (_dxc_directory AND EXISTS "${_dxc_directory}/dxcompiler.dll"))
+            message(STATUS "Dawn: no DXC (dxcompiler.dll) in '${_dxc_directory}', see STF_DXC_DIRECTORY; "
+                           "Direct3D 12 compiles shaders with FXC, which takes minutes. DXC: ${_dxc_releases}")
+        elseif(STF_DXC_VERSION AND STF_DXC_VERSION VERSION_LESS 1.8.2502)
+            message(STATUS "Dawn: the DXC in ${_dxc_directory} is ${STF_DXC_VERSION}, which needs dxil.dll "
+                           "to sign shaders; 1.8.2502 or newer does not (see STF_DXC_DIRECTORY). Direct3D 12 "
+                           "compiles shaders with FXC, which takes minutes. DXC: ${_dxc_releases}")
+        else()
+            if(NOT STF_DXC_VERSION)
+                message(WARNING "Dawn: cannot tell the version of ${_dxc_directory}/dxcompiler.dll; "
+                                "if it is older than 1.8.2502, Direct3D 12 will reject the shaders it compiles")
+            endif()
+            set(STF_DXC_DLLS "${_dxc_directory}/dxcompiler.dll")
+            foreach(_target IN ITEMS dawn_native dawn_native_objects dawn_platform)
+                target_compile_definitions(${_target} PRIVATE DAWN_USE_BUILT_DXC)
+            endforeach()
+            message(STATUS "Dawn: Direct3D 12 compiles shaders with DXC ${STF_DXC_VERSION} from ${_dxc_directory}")
+        endif()
+    endif()
     # Dawn is not ours to tidy either. (At this version it uses names of Metal's that the
     # macOS 27 SDK calls deprecated: eight warnings in a build from nothing.)
     stf_quiet_targets("${dawn_SOURCE_DIR}")

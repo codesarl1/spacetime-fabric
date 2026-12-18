@@ -23,13 +23,25 @@ module;
 #include <cstdint>
 #include <cstdio>
 #include <expected>
+#include <filesystem>
 #include <format>
 #include <initializer_list>
 #include <memory>
 #include <print>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
+
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#endif
 
 #include "dawn_shaders.hpp"
 
@@ -114,16 +126,56 @@ wgpu::InstanceDescriptor instance_descriptor() {
     return descriptor;
 }
 
+#if defined(_WIN32)
+// Whether DXC is beside the program, where Dawn looks for it (and the build puts it: see
+// cmake/RendererDependencies.cmake).
+bool dxc_beside_program() {
+    std::wstring path(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    if (length == 0 || length >= path.size()) {
+        return false;
+    }
+    path.resize(length);
+    const std::filesystem::path folder = std::filesystem::path(path).parent_path();
+    std::error_code error;
+    return std::filesystem::is_regular_file(folder / "dxcompiler.dll", error);
+}
+#endif
+
 // All adapters (GPU x API combinations) the compiled-in APIs can find, best first.
 std::vector<wgpu::Adapter> find_adapters(const dawn::native::Instance& instance, const RendererOptions& options) {
     wgpu::RequestAdapterOptions request;
     request.backendType = to_backend(options.api);
     request.forceFallbackAdapter = options.software;
     request.powerPreference = wgpu::PowerPreference::HighPerformance;
+    // Direct3D 12 compiles the shaders with DXC where Dawn was built for it; without DXC beside
+    // the program it would make no device at all, so it is told to use FXC, which takes minutes
+    // over the sheet's shaders but makes them.
+    [[maybe_unused]] static constexpr const char* without_dxc[] = {"use_dxc"};
+    wgpu::DawnTogglesDescriptor toggles;
+#if defined(_WIN32)
+    if (!dxc_beside_program()) {
+        toggles.disabledToggleCount = std::size(without_dxc);
+        toggles.disabledToggles = without_dxc;
+        request.nextInChain = &toggles;
+    }
+#endif
 
     std::vector<wgpu::Adapter> adapters;
     for (const dawn::native::Adapter& found : instance.EnumerateAdapters(&request)) {
         adapters.emplace_back(found.Get());
+    }
+    // Dawn's Direct3D backends offer Windows' CPU renderer (WARP) as one adapter among the
+    // others, never as the fallback adapter: asked for that, they offer none. It is looked for
+    // among the others.
+    if (options.software && adapters.empty()) {
+        request.forceFallbackAdapter = false;
+        for (const dawn::native::Adapter& found : instance.EnumerateAdapters(&request)) {
+            wgpu::Adapter adapter(found.Get());
+            if (describe(adapter).software) {
+                adapters.push_back(std::move(adapter));
+            }
+        }
     }
     return adapters;
 }

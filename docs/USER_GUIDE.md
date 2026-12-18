@@ -68,7 +68,10 @@ spacetime_fabric --help
 ```
 
 In the viewport: drag to turn the view, Shift-drag (or drag with the right or middle button)
-to move it, scroll to zoom, double-click a body to follow it. The panels can be dragged,
+to move it, scroll to zoom, double-click a body to follow it. What each button does when
+dragged (turn, move, zoom or nothing), what Shift does, which way the wheel zooms and how far
+a notch takes it are set under *Mouse over the picture* in the Preferences panel; the View
+panel says what they are. The panels can be dragged,
 docked and stacked; the arrangement is kept between runs in the per-user settings directory
 of the platform, and *Window → Reset layout* restores the default. What is chosen in the
 Preferences panel is kept there as well (`preferences.ini`, a few lines of text).
@@ -110,11 +113,11 @@ altered.
 | Physics | what is being computed, from which equations and data, how relativistic the system is right now, and what is not modelled |
 | View | which body the camera follows and how far beside it the view has been moved, perspective or not, sizes of bodies and markers, trails, and what they are coloured by |
 | Fabric | sheet, shells, lattice or none of them; for the sheet its field, plane, scale and drawing (with or without the flat grid to compare it with), for the shells their field, how many, whether they are cut open, and the slowing each stands for, for the lattice its field, the strength of its pull, what its lines are bright by; and the legend of either in numbers |
-| Diagnostics | plots against time: the conserved quantities, the barycentre, and the turning of an orbit's periapsis beside what relativity alone predicts |
+| Diagnostics | plots against time: how far the conserved quantities have changed since the start (in joules, newton-seconds and joule-seconds, and relative to the quantity under the mouse), the barycentre, and the turning of an orbit's periapsis beside what relativity alone predicts |
 | Graph | any quantity of a body (distance, speed, energies, eccentricity, clock slowing and the rest, measured from any body) against time or against another, over the recorded past; several at once |
 | Bodies | each body's GM, mass, radius, distance, speed, and how slow its clock runs; click one to follow it |
 | Performance | frame times, the cost of the physics, and what calculates and draws: the kernels, the rendering library, its GPU API and the shaders' arithmetic |
-| Preferences | the choice among what the program is built with: the rendering library and its GPU API, how exactly the shaders compute (exact, exact geometry, fast), whether pictures wait for the display, the kernels, the typeface. Remembered between runs (also *File → Preferences...*) |
+| Preferences | the choice among what the program is built with: the rendering library and its GPU API, how exactly the shaders compute (exact, exact geometry, fast), whether pictures wait for the display, the most pictures drawn a second, the kernels, the typeface. Remembered between runs (also *File → Preferences...*) |
 | Cross-section | the sheet in profile along a line through two bodies, which is drawn on the sheet in white while the panel is in sight; the same without a chosen body, to compare; under the mouse, what each body adds at that place |
 | Guide | what the sheet is, in six steps, each a text and a view of the running simulation (also *Help* in the menu bar) |
 | What if | one body given another speed, distance or mass, as things are at that moment; what two bodies alone would then do, in words; and the simulation to see what really happens. Below that, closed until wanted: a body put in, a body taken out, and the scenario kept under a name |
@@ -159,6 +162,25 @@ per century; switch to Newton's gravity in the Simulation panel and it stops.
 Choosing another rendering library, GPU API or arithmetic for the shaders in the Preferences
 panel replaces the renderer while the simulation carries on; nothing of the scene is kept on
 the GPU. (On macOS there is only Metal to choose as the API.)
+
+Pictures keep step with the display unless asked not to: as many a second as it shows, and
+no more. A *Frame rate limit* (none unless chosen; `--frame-limit <n>` on the command line)
+holds them to fewer, with or without keeping step: at 60 a second a display that takes 144
+is given 60, which spares the GPU, the fan and the battery. Out of step with the display and
+without a limit, pictures are drawn as fast as they can be, which is for measuring.
+
+Dawn compiles its shaders for the GPU when it starts (bgfx's are compiled with the program).
+Meanwhile the picture says what is being compiled and how far it has got, and the simulation
+waits for it. What is compiled is kept for the next start with the same GPU, driver and
+settings, which then takes it from there: in the per-user cache, `%LOCALAPPDATA%\Spacetime
+Fabric\shaders` on Windows, `~/Library/Caches/Spacetime Fabric/shaders` on macOS and
+`~/.cache/spacetime-fabric/shaders` elsewhere. It matters most on Windows through Direct3D 11,
+where the first start takes nearly seven minutes and the next under a second. Closing the
+window, or choosing another API, while it compiles does not wait for it. The Preferences
+panel says how many compiled shaders are kept and how much room they take, and *Delete*
+deletes them; so does `--clear-shader-cache`, and the folder may also be deleted by hand at any
+time. `--shader-cache <dir>` keeps the shaders in another folder, and `--no-shader-cache`
+keeps none. A run of so many frames or seconds keeps none unless it is told where.
 
 Whatever can be changed while the program runs is in that panel and is remembered; an option
 on the command line counts for that run and comes first. Only what cannot be changed in a

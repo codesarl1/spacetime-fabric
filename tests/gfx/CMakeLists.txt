@@ -9,6 +9,7 @@
 stf_add_test(stf_gfx_tests
     SOURCES
         test_camera.cpp
+        test_kept_shaders.cpp
         test_lattice.cpp
         test_mesh.cpp
         test_renderer_names.cpp

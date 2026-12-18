@@ -98,6 +98,9 @@ LengthUnit axis_unit(double span) {
 
 std::string describe_length(double metres) {
     const double size = std::abs(rounded_to(metres, 4));
+    if (size < 0.01 && size > 0.0) {
+        return describe(Measure::length, metres); // millimetres down to ångströms, not powers of ten
+    }
     if (size < 1.0) {
         return std::format("{:.3g} m", metres);
     }

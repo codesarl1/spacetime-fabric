@@ -140,7 +140,12 @@ bgfx::Init start_up(GpuApi api, bool software, Callbacks* callbacks) {
     bgfx::Init init;
     init.type = to_type(api);
     init.fallback = false; // the API asked for, or none
-    init.vendorId = software ? BGFX_PCI_ID_SOFTWARE_RASTERIZER : BGFX_PCI_ID_NONE;
+    // Direct3D takes the adapter of the vendor asked for, or else the first. Windows lists its
+    // CPU renderer (WARP) as an adapter of Microsoft's, the Basic Render Driver: asked for by
+    // bgfx's number for a software rasterizer, which no adapter has, a machine with a GPU got
+    // the GPU.
+    const bool direct3d = api == GpuApi::d3d12 || api == GpuApi::d3d11;
+    init.vendorId = !software ? BGFX_PCI_ID_NONE : direct3d ? BGFX_PCI_ID_MICROSOFT : BGFX_PCI_ID_SOFTWARE_RASTERIZER;
     init.callback = callbacks;
     init.reset = BGFX_RESET_NONE;
     init.swapChain.nwh = nullptr;

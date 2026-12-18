@@ -162,10 +162,12 @@ TEST_CASE("how the program runs is told and asked for by command", "[control][co
                              .gpu_api = stf::gfx::GpuApi::metal,
                              .shader_math = stf::gfx::ShaderMath::exact,
                              .vsync = true,
+                             .frame_limit = 0,
                              .kernels = "eigen",
                              .typeface = "plex"};
     const Json in_use_told = {{"renderer", "dawn"}, {"gpu_api", "metal"}, {"shader_arithmetic", "exact"},
-                              {"vsync", true},      {"kernels", "eigen"}, {"typeface", "plex"}};
+                              {"vsync", true},      {"frame_limit", 0},   {"kernels", "eigen"},
+                              {"typeface", "plex"}};
     std::vector<Preferences> asked;
     driven.host.preferences = [&] { return in_use; };
 
@@ -204,14 +206,16 @@ TEST_CASE("how the program runs is told and asked for by command", "[control][co
     CHECK(asked.size() == 1); // reading asks for nothing
 
     // Everything at once.
-    const Json all = {{"renderer", "bgfx"}, {"gpu_api", "auto"},    {"shader_arithmetic", "geometry"},
-                      {"vsync", false},     {"kernels", "highway"}, {"typeface", "classic"}};
+    const Json all = {{"renderer", "bgfx"},   {"gpu_api", "auto"},  {"shader_arithmetic", "geometry"},
+                      {"vsync", false},       {"frame_limit", 120}, {"kernels", "highway"},
+                      {"typeface", "classic"}};
     const Json done = driven.call("preferences_set", all);
     REQUIRE(asked.size() == 2);
     CHECK(asked.back() == Preferences{.renderer = "bgfx",
                                       .gpu_api = stf::gfx::GpuApi::automatic,
                                       .shader_math = stf::gfx::ShaderMath::exact_geometry,
                                       .vsync = false,
+                                      .frame_limit = 120,
                                       .kernels = "highway",
                                       .typeface = "classic"});
     CHECK(done.at("asked_for") == all);
@@ -238,6 +242,10 @@ TEST_CASE("how the program runs is told and asked for by command", "[control][co
     expected.vsync = false;
     CHECK(one({{"vsync", false}}) == expected);
     CHECK(one({{"vsync", true}}) == in_use);
+    expected = in_use;
+    expected.frame_limit = 60;
+    CHECK(one({{"frame_limit", 60}}) == expected);
+    CHECK(one({{"frame_limit", 0}}) == in_use);
     expected = in_use;
     expected.kernels = "scalar";
     CHECK(one({{"kernels", "scalar"}}) == expected);
@@ -272,6 +280,10 @@ TEST_CASE("how the program runs is told and asked for by command", "[control][co
     refused({{"vsync", false}, {"typeface", "runes"}}, R"(there is no typeface "runes": there are "plex", "classic")");
     refused(Json::object(), "nothing to set was given: see what preferences_get shows");
     CHECK(driven.fails("preferences_set", {{"vsync", "no"}}).kind == Failure::Kind::bad_arguments);
+    for (const Json& limit : {Json(-1), Json(1001), Json(2.5), Json("sixty")}) {
+        CAPTURE(limit.dump());
+        CHECK(driven.fails("preferences_set", {{"frame_limit", limit}}).kind == Failure::Kind::bad_arguments);
+    }
     CHECK(driven.fails("preferences_set", {{"renderer", 3}}).kind == Failure::Kind::bad_arguments);
     CHECK(driven.fails("preferences_set", {{"colour", "blue"}}).kind == Failure::Kind::bad_arguments);
     CHECK(asked.size() == so_far);

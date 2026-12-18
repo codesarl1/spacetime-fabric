@@ -33,6 +33,15 @@ void scrolling_text(const char* id, std::string_view text) {
     ImGui::EndChild();
 }
 
+// A document written in Markdown, laid out as it means, in a scrolling region that fills
+// the rest of the window.
+void scrolling_document(const char* id, std::string_view text) {
+    if (ImGui::BeginChild(id, ImVec2(0.0F, 0.0F), ImGuiChildFlags_Borders)) {
+        markdown(text);
+    }
+    ImGui::EndChild();
+}
+
 } // namespace
 
 void Workspace::draw_about_window() {
@@ -47,11 +56,11 @@ void Workspace::draw_about_window() {
     ImGui::Spacing();
     if (ImGui::BeginTabBar("about")) {
         if (ImGui::BeginTabItem("Credits")) {
-            scrolling_text("credits", credits());
+            scrolling_document("credits", credits());
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("References")) {
-            scrolling_text("references", references());
+            scrolling_document("references", references());
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Open-source licences")) {

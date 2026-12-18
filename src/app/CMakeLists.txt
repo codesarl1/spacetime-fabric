@@ -6,7 +6,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # The application: the command line, the window and the frame loop around the modules.
-add_executable(spacetime_fabric main.cpp options.cpp run.cpp startup.cpp)
+add_executable(spacetime_fabric main.cpp options.cpp pacing.cpp run.cpp startup.cpp)
 # The application's own module (stf.app): what its parts share. It is no part of the engine.
 target_sources(spacetime_fabric PRIVATE FILE_SET CXX_MODULES FILES app.cppm)
 target_link_libraries(spacetime_fabric PRIVATE
@@ -23,6 +23,7 @@ target_link_libraries(spacetime_fabric PRIVATE
     stf::stb_image_write
     glfw)
 stf_configure_target(spacetime_fabric)
+stf_place_dawn_runtime(spacetime_fabric) # DXC on Windows (cmake/RendererDependencies.cmake)
 
 # Driven by another program (--serve), where the build has what that takes.
 if(TARGET stf_control)

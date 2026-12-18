@@ -20,6 +20,7 @@ import stf.core;
 import stf.gfx;
 import stf.sim;
 import :settings;
+import :units;
 
 // Trails coloured by a quantity: its value at each point of a body's path, and the colour
 // scale it is read on.
@@ -61,6 +62,11 @@ void quantity_series(const History& history, std::span<const double> gm, TrailCo
 
 /// A value of the quantity in words, with its unit: "1.02 km/s", "-0.393 MJ/kg".
 [[nodiscard]] std::string describe_trail_value(TrailColor color, double value);
+
+/// What the quantity measures, for the unit an axis of it is marked in: lengths, speeds,
+/// accelerations, energies per kilogram; none for an eccentricity or a clock's slowing (a
+/// fraction).
+[[nodiscard]] Measure measure_of(TrailColor color) noexcept;
 
 /// The colour of the scale at `along`, from 0 (lowest) to 1 (highest). A one-sided scale goes
 /// from blue through green and yellow to red; a two-sided one from blue (negative: coming

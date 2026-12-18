@@ -29,7 +29,7 @@ import stf.gfx;
 export namespace stf::gfx {
 
 /// Names of the rendering libraries compiled in, e.g. "dawn" and "bgfx". The first is the one
-/// used when none is asked for: the first named in STF_RENDERERS.
+/// used when none is asked for: the first named in STF_RENDERERS, or bgfx on Windows.
 [[nodiscard]] std::span<const std::string_view> renderer_names() noexcept;
 
 /// Whether a rendering library of that name is compiled in.

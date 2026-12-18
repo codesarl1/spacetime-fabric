@@ -121,6 +121,22 @@ build/release/src/app/spacetime_fabric                     # the Earth and the M
 build/release/src/app/spacetime_fabric --guide 1           # the guide to the sheet, from step 1
 ```
 
+On Windows, with the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/)
+(the workload "Desktop development with C++", for Microsoft's C++ library and the Windows
+SDK), LLVM 23 from [its releases](https://github.com/llvm/llvm-project/releases) or the LLVM
+installer, Ninja, CMake and Python 3, in Git Bash or PowerShell:
+
+```sh
+cmake --preset release && cmake --build --preset release   # the first build takes a while
+build/release/src/app/spacetime_fabric.exe
+```
+
+LLVM is looked for in `C:\Program Files\LLVM`; unpacked anywhere else (no administrator's
+rights needed), the environment variable `STF_LLVM_ROOT` says where. CMake cannot run the
+`python` of pyenv-win, which is a script: name the interpreter itself with
+`-DPython3_EXECUTABLE=<path to python.exe>`. Visual Studio's own Ninja will do
+(`Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja` in the Build Tools).
+
 What else it can be asked, and how to read what it shows: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Requirements
@@ -145,10 +161,12 @@ brew install llvm ninja
 
 Binaries built this way use the C++ runtime that ships with macOS and do not depend on Homebrew.
 
-**Platforms.** Everything has been built and tested on **macOS 27.2 on an Apple M4** (Metal).
-Toolchain descriptions for Linux and Windows exist in `cmake/toolchains/`, and the CI
-workflow builds on both, but **neither has been exercised yet**: expect to adjust package
-names and toolchain files the first time.
+**Platforms.** Everything has been built and tested on **macOS 27.2 on an Apple M4** (Metal),
+and on **Windows 11 on an Intel x86-64 laptop with an NVIDIA RTX 3070 and Intel UHD
+graphics** (Clang 23.1.7 with the Visual Studio 2026 Build Tools; Direct3D 12 and 11,
+Vulkan, OpenGL, and WARP on the CPU). Linux has a toolchain description in
+`cmake/toolchains/` and is built and tested by the CI workflow, but has not been run on a
+desktop yet.
 
 ### What each part needs
 
@@ -163,8 +181,8 @@ downloaded at configure time only when a switch needs them.
 | C interface | `stf::c` (static), `libstf` (shared) | always; the shared one optionally | `STF_C_API_SHARED` (on) | |
 | Command line | `stf` | always | | |
 | Automation | `stf.control`, `stf serve`, `spacetime_fabric --serve` | optional, on by default | `STF_AUTOMATION` | nlohmann/json 3.12.0 |
-| Dawn renderer | `stf.gfx_dawn` | optional, the default renderer | `STF_RENDERERS` contains `dawn` | Dawn (0.6 GB of sources), Python 3 (Dawn generates code at build time) |
-| bgfx renderer | `stf.gfx_bgfx` | optional | `STF_RENDERERS` contains `bgfx` | bgfx, bx and bimg (0.4 GB of sources) |
+| Dawn renderer | `stf.gfx_dawn` | optional, the default renderer except on Windows | `STF_RENDERERS` contains `dawn` | Dawn (0.6 GB of sources), Python 3 (Dawn generates code at build time) |
+| bgfx renderer | `stf.gfx_bgfx` | optional, the default renderer on Windows | `STF_RENDERERS` contains `bgfx` | bgfx, bx and bimg (0.4 GB of sources) |
 | Application | `stf.renderers`, `stf.ui`, `spacetime_fabric` | when there is at least one renderer | `STF_RENDERERS` is not `none` | GLFW 3.5.1, Dear ImGui 1.93.1 (docking), ImPlot 1.1, stb_image_write; the typefaces of `STF_FONTS` |
 | Tests | `tests/` | optional, on by default | `STF_BUILD_TESTS` | Catch2 3.16.1 |
 | Layout targets | `format`, `format-check` | when clang-format is found | | clang-format (comes with LLVM) |
@@ -198,9 +216,14 @@ A GPU, or a CPU adapter that offers one of these interfaces:
 | Windows | Direct3D 12, Direct3D 11, Vulkan | Direct3D 12, Direct3D 11, Vulkan, OpenGL 4.3 |
 | Linux | Vulkan, OpenGL, OpenGL ES | Vulkan, OpenGL 4.3, OpenGL ES 3.0 |
 
-Only Metal has been exercised ([docs/RENDERERS.md](docs/RENDERERS.md#gpu-apis-each-reaches)
-has the details). Without a GPU, `--gpu-software` takes the system's software adapter: WARP
-on Windows, Mesa on Linux (for bgfx, WARP only). `spacetime_fabric --list-gpu` lists what the
+Metal and the Windows interfaces have been exercised, Linux's only in CI
+([docs/RENDERERS.md](docs/RENDERERS.md#gpu-apis-each-reaches) has the details). On Windows,
+bgfx is the one used unless Dawn is asked for. Dawn compiles its shaders when the program
+starts: through Direct3D 12 with Microsoft's DXC, which the build downloads (release 1.10)
+and puts beside the programs, in a second; through Direct3D 11, which has only FXC, in
+nearly seven minutes the first time, while the window says what it is compiling. It keeps them in the
+per-user cache, and later starts take under a second. Without a GPU, `--gpu-software` takes the system's software adapter: WARP
+on Windows (through Direct3D), Mesa on Linux (for bgfx, WARP only). `spacetime_fabric --list-gpu` lists what the
 build can use on the machine, and `--gpu-api` chooses. The engine, the C interface and `stf`
 need no GPU at all.
 
@@ -308,7 +331,8 @@ compiles nothing it does not use.
 
 | CMake option | Values | Effect |
 |---|---|---|
-| `STF_RENDERERS` | `dawn` (default), `bgfx`, both (`dawn;bgfx`), `none` | Rendering libraries to build; with both, the first is the one used unless `--renderer` or the Preferences panel chooses the other. `none` is headless. The `dev` and `release` presets build both. |
+| `STF_RENDERERS` | `dawn` (default; `bgfx` on Windows), `bgfx`, both (`dawn;bgfx`), `none` | Rendering libraries to build; with both, the first is the one used unless `--renderer` or the Preferences panel chooses the other, except on Windows, where bgfx comes first. `none` is headless. The `dev` and `release` presets build both. |
+| `STF_DXC_DIRECTORY` | a folder; empty: DXC 1.10.2611, downloaded from Microsoft's release on GitHub and checked against its hash | Windows, with Dawn: where another `dxcompiler.dll` is (DXC 1.8.2502 or newer, open source; the Windows SDK's `Redist/D3D/x64` has one). It goes beside the programs and into the package, and Direct3D 12 compiles Dawn's shaders with it in a second. A folder without it leaves Dawn FXC, which takes minutes the first time. |
 | `STF_GPU_APIS` | `auto` (default), `native`, or a list of `metal`, `d3d12`, `d3d11`, `vulkan`, `opengl`, `opengles` | Native GPU APIs compiled in. `auto` is everything the OS offers; `native` is its own one alone (Metal, Direct3D 12 or Vulkan). |
 | `STF_BUNDLE_SOFTWARE_RENDERER` | `OFF` (default), `ON` | Build a CPU renderer into the application. |
 | `STF_FONTS` | `plex;b612` (default), either alone, `none` | Typefaces compiled into the interface (420 kB of the program for `plex`, 250 kB for `b612`); the first is the one used unless `--font` or the Preferences panel chooses another. `none` leaves Dear ImGui's built-in one, which is always there as `classic`. |

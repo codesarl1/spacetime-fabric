@@ -94,6 +94,14 @@ TEST_CASE("the About window shows the credits, and is opened and closed by name"
     CHECK_FALSE(panel("About Spacetime Fabric")->DockIsActive); // a window of its own, over the layout
     CHECK(panel("About Spacetime Fabric")->ContentSize.y > 100.0F);
 
+    // Each of its tabs, the credits and references laid out from their Markdown.
+    for (const std::string_view tab : {"References", "Open-source licences", "Licence", "Credits"}) {
+        CAPTURE(tab);
+        press("About Spacetime Fabric", std::format("about>{}", tab));
+        application.frames(session, 2);
+        check_laid_out("About Spacetime Fabric");
+    }
+
     REQUIRE(application.workspace.hide_panel("About"));
     application.frames(session, 2);
     CHECK_FALSE(panel("About Spacetime Fabric")->Active);

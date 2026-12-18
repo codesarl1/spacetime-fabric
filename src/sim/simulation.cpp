@@ -116,6 +116,10 @@ Diagnostics Simulation::diagnostics() const {
     const double angular_scale = reference_.angular_momentum.norm();
     result.angular_momentum_error =
         (now.angular_momentum - reference_.angular_momentum).norm() / (angular_scale > 0.0 ? angular_scale : 1.0);
+    // The same in joules and so on: the invariants are G times them (masses are known as GM).
+    result.energy_change = (now.energy - reference_.energy) / constants::G;
+    result.momentum_change = (now.momentum - reference_.momentum).norm() / constants::G;
+    result.angular_momentum_change = (now.angular_momentum - reference_.angular_momentum).norm() / constants::G;
     if (reference_.mass > 0.0) {
         const Vec3 expected = reference_.barycenter() + reference_.barycenter_velocity() * (time() - reference_time_);
         result.barycenter_drift = (now.barycenter() - expected).norm();

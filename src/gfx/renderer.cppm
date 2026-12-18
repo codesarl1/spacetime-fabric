@@ -7,8 +7,10 @@
 
 module;
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -81,6 +83,41 @@ struct RendererOptions {
     /// A renderer honours this where its library and the API give it the means: both do on
     /// Metal, Dawn also on Direct3D. Elsewhere it changes nothing.
     ShaderMath shader_math = ShaderMath::exact;
+    /// A folder in which a renderer that compiles its shaders when it starts (Dawn) keeps
+    /// them compiled, for the next start on the same GPU, driver and settings; empty: none is
+    /// kept. Created if it is not there. A renderer whose shaders are compiled with the
+    /// program (bgfx) has no use for it.
+    std::filesystem::path shader_cache{};
+};
+
+/// The compiled shaders kept in a folder (RendererOptions::shader_cache).
+struct KeptShaders {
+    std::size_t files = 0;
+    std::uintmax_t bytes = 0;
+
+    /// "23 compiled shaders, 436 KB"; "none" if there are none.
+    [[nodiscard]] std::string description() const;
+};
+
+/// The ending of the names of the files a renderer keeps compiled shaders in. A file that is
+/// still being written ends in ".partial" after it.
+inline constexpr std::string_view kept_shader_extension = ".shader";
+
+/// What `folder` holds of compiled shaders: its files of them, and nothing else in it.
+[[nodiscard]] KeptShaders kept_shaders(const std::filesystem::path& folder);
+
+/// Deletes the compiled shaders kept in `folder` and nothing else that is in it; returns
+/// what it deleted. The renderers compile them again when they next need them.
+KeptShaders forget_shaders(const std::filesystem::path& folder);
+
+/// What a renderer still has to do before it can draw the scene, and how far it has got.
+struct Preparation {
+    int done = 0;  ///< pieces finished
+    int total = 0; ///< pieces in all
+    /// what the pieces not yet finished are for ("the sheet", "the lattice", ...)
+    std::vector<std::string_view> waiting{};
+    double seconds = 0.0; ///< since it began
+    bool kept = false;    ///< what is prepared is kept for the next start (RendererOptions::shader_cache)
 };
 
 /// A picture read back from the GPU: 8-bit red, green, blue, alpha, rows from the top.
@@ -121,7 +158,22 @@ public:
 
     // --- The scene ------------------------------------------------------------------------
 
-    /// Draws `frame` into the scene picture, which takes the frame's size.
+    /// What the renderer is still preparing before it can draw the scene (Dawn compiles its
+    /// shaders on threads of its own, which can take minutes the first time on Direct3D 11);
+    /// nothing once it is ready. A program that would rather show something else meanwhile
+    /// asks this before render_scene(), which waits for it.
+    [[nodiscard]] virtual std::optional<Preparation> preparing() { return std::nullopt; }
+    /// Waits until the renderer is ready to draw the scene.
+    virtual void finish_preparing() {}
+    /// Lets go of the window and of the interface's drawing, as destroying the renderer does,
+    /// so that another renderer can take them while this one is still preparing: what it
+    /// compiles cannot be stopped, and destroying it waits for that (minutes, the first time
+    /// on Direct3D 11). It is destroyed once preparing() says it has finished, and draws
+    /// nothing meanwhile.
+    virtual void let_go_of_window() {}
+
+    /// Draws `frame` into the scene picture, which takes the frame's size. Waits first for
+    /// what the renderer is still preparing (see preparing()).
     virtual void render_scene(const SceneFrame& frame) = 0;
     /// Reads the scene picture back from the GPU.
     [[nodiscard]] virtual std::expected<Image, std::string> read_scene() = 0;
