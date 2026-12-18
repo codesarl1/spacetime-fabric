@@ -11,7 +11,7 @@
 #   cmake -DBUILD_DIR=<this project's build> -DSOURCE_DIR=<this project> -DWORK=<a directory to use>
 #         -DCONFIG=<build type> -DGENERATOR=<generator> -DC_COMPILER=<path> -DCXX_COMPILER=<path>
 #         [-DTOOLCHAIN=<file>] [-DPYTHON=<interpreter>] [-DSHARED=ON] [-DFP_FLAG=<flag>]
-#         [-DKERNELS=<list as a|b|c>] -P check.cmake
+#         [-DKERNELS=<list as a|b|c>] [-DSTATIC_RUNTIME=ON] -P check.cmake
 #
 # Prints "an outside project builds against the installed engine" if all of it works.
 function(run what)
@@ -68,6 +68,11 @@ set(_configure "${CMAKE_COMMAND}" -S "${SOURCE_DIR}/examples" -B "${WORK}/build"
     "-DCMAKE_C_COMPILER=${C_COMPILER}" "-DCMAKE_CXX_COMPILER=${CXX_COMPILER}")
 if(TOOLCHAIN)
     list(APPEND _configure "-DCMAKE_TOOLCHAIN_FILE=${TOOLCHAIN}")
+endif()
+# On Windows a program and the libraries it links have to use the same C runtime: the
+# engine's, if it was built with the static one.
+if(STATIC_RUNTIME)
+    list(APPEND _configure "-DSTF_STATIC_RUNTIME=ON")
 endif()
 run("Configuring the examples" ${_configure})
 

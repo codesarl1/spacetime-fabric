@@ -38,6 +38,7 @@ add_test(NAME package.an_outside_project_builds_against_the_installed_engine
         "-DSHARED=${_shared}"
         "-DFP_FLAG=${_stf_fp_flags}"
         "-DKERNELS=${_kernels}"
+        "-DSTATIC_RUNTIME=${STF_STATIC_RUNTIME}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/check.cmake")
 set_tests_properties(package.an_outside_project_builds_against_the_installed_engine PROPERTIES
     LABELS package

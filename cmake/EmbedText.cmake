@@ -47,10 +47,13 @@ function(stf_embed_text output)
             # Longer than the 65536 characters a string literal is sure to hold: written as
             # the numbers of its bytes instead.
             file(READ "${_path}" _hex HEX)
-            string(LENGTH "${_hex}" _digits)
-            math(EXPR _bytes "${_digits} / 2")
             # As character literals ('\xc2'), which a byte above 0x7f is too as a char.
             string(REGEX REPLACE "([0-9a-f][0-9a-f])" "'\\\\x\\1'," _hex "${_hex}")
+            # Lines end as they do in the text read above: on Windows, file(WRITE) ends them
+            # with a carriage return too, which file(READ) drops and HEX keeps.
+            string(REPLACE "'\\x0d','\\x0a'," "'\\x0a'," _hex "${_hex}")
+            string(LENGTH "${_hex}" _characters)
+            math(EXPR _bytes "${_characters} / 7") # each is '\xhh',
             string(REPEAT "'....'," 24 _line) # 24 to a line (CMake's patterns have no {24})
             string(REGEX REPLACE "(${_line})" "\\1\n    " _hex "${_hex}")
             set(_name "${ARG_ARRAY}_bytes_${_number}")
