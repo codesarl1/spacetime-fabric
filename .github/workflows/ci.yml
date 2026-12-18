@@ -13,6 +13,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand, from the Actions tab: the same, with the interface tests on Windows as well.
+  workflow_dispatch:
+    inputs:
+      windows_interface_tests:
+        description: Also run the interface tests on Windows (an hour or more longer)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -161,9 +168,22 @@ jobs:
       - name: Test
         run: ctest --preset release --parallel 4
 
-      - name: Renderer tests (macOS, Windows)
-        if: runner.os != 'Linux'
+      - name: Renderer tests (macOS)
+        if: runner.os == 'macOS'
         run: ctest --preset release-gpu
+      - name: Renderer tests (Windows)
+        if: runner.os == 'Windows'
+        # Without a GPU Windows draws in software, some 200 times slower than this Mac: the
+        # interface tests (label ui), which draw hundreds of whole windows each, would take
+        # over an hour. They test the interface itself, the same everywhere, and macOS and
+        # Linux run them all; Windows runs the renderers, the program and the package.
+        shell: bash
+        run: |
+          if [ "${{ inputs.windows_interface_tests }}" = "true" ]; then
+            ctest --preset release-gpu
+          else
+            ctest --preset release-gpu -LE '^ui$'
+          fi
       - name: Renderer tests (Linux, software Vulkan under a virtual display)
         if: runner.os == 'Linux'
         # The virtual display has no DRI3, which Mesa's EGL warns of on every start with a
