@@ -50,6 +50,9 @@ int main(void) {
         printf("%3d  %13.3f   %+.3f\n", days, distance / 1e3, moon_distance(newton) - distance);
     }
 
+    /* With point masses alone the energy changes by its rounding. With the shapes of the bodies
+       (on unless the build leaves them out) it changes by about 1e-13 a month: the Earth's axis
+       moves (precession and nutation), and with it the energy of the pull of its bulge. */
     stf_conserved conserved;
     stf_conserved_now(einstein, &conserved);
     printf("the energy changed by %.1e of its size\n", conserved.energy_error);

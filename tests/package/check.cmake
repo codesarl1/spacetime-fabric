@@ -120,10 +120,12 @@ run("Building the examples" "${CMAKE_COMMAND}" --build "${WORK}/build")
 
 run("The C++ example" "${WORK}/build/clocks")
 expect("The C++ example" "^Sun, Earth and Moon, 30 d later \\(720 steps\\)\n  the clock of the Sun +runs slow by [0-9.]+e-14 [^\n]*\n  the clock of the Earth +runs slow by 1\\.5[0-9]+e-08 and has lost 39\\.[0-9]+ ms\n")
-expect("The C++ example" "the energy changed by -?[0-9.]+e-1[5-9] of its size\n$")
+# The energy changes by its rounding at most, which can be nothing at all.
+expect("The C++ example" "the energy changed by (0\\.0e\\+00|-?[0-9.]+e-1[5-9]) of its size\n$")
 run("The C example" "${WORK}/build/moon")
 expect("The C example" "^Earth and Moon, in steps of 3600 s\n")
-expect("The C example" "\n 28 +4046[0-9][0-9]\\.[0-9]+ +[-+][0-9.]+\nthe energy changed by -?[0-9.]+e-1[5-9] of its size\n$")
+# The Earth's moving axis changes the energy of the Earth and the Moon by about 1e-13 a month.
+expect("The C example" "\n 28 +4046[0-9][0-9]\\.[0-9]+ +[-+][0-9.]+\nthe energy changed by (0\\.0e\\+00|-?[0-9.]+e-1[3-9]) of its size\n$")
 set(_static "${output}")
 if(SHARED)
     if(CMAKE_HOST_WIN32)
@@ -142,9 +144,10 @@ if(SHARED)
     endif()
 endif()
 
-# And the program that was installed with it.
+# And the program that was installed with it: with point masses, where the digits are the
+# same whichever effects the build has.
 file(GLOB _stf "${_prefix}/bin/stf" "${_prefix}/bin/stf.exe")
-run("The installed stf" ${_stf} run earth-moon --for 2h)
+run("The installed stf" ${_stf} run earth-moon --for 2h --effects none)
 expect("The installed stf" "\n7200,2451545\\.08333[0-9]*,moon,-283442095\\.6953761,")
 
 file(REMOVE_RECURSE "${WORK}")
