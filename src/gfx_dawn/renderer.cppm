@@ -23,9 +23,11 @@ module;
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <expected>
 #include <format>
 #include <initializer_list>
@@ -128,6 +130,25 @@ AdapterInfo describe(const wgpu::Adapter& adapter);
 
 // A Dawn instance on which waiting for a GPU operation with a timeout is allowed.
 wgpu::InstanceDescriptor instance_descriptor();
+
+// With the environment variable STF_DAWN_TRACE set, how long each step of setting the renderer
+// up, and of reading a picture back, takes is printed on the error stream. Dawn translates the
+// shaders for the GPU while the renderer is set up, which on some systems takes long; this
+// says which step the time goes to.
+class StepTimes {
+public:
+    void operator()(std::string_view step) {
+        const auto now = std::chrono::steady_clock::now();
+        if (wanted_) {
+            std::println(stderr, "dawn: {} took {:.3f} s", step, std::chrono::duration<double>(now - last_).count());
+        }
+        last_ = now;
+    }
+
+private:
+    bool wanted_ = std::getenv("STF_DAWN_TRACE") != nullptr;
+    std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
+};
 
 // All adapters (GPU x API combinations) the compiled-in APIs can find, best first.
 std::vector<wgpu::Adapter> find_adapters(const dawn::native::Instance& instance, const RendererOptions& options);

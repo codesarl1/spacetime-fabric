@@ -337,6 +337,7 @@ std::expected<Image, std::string> DawnRenderer::read_back(const wgpu::CommandEnc
     encoder.CopyTextureToBuffer(&source, &destination, &extent);
 
     const wgpu::CommandBuffer commands = encoder.Finish();
+    StepTimes times;
     queue_.Submit(1, &commands);
 
     bool mapped = false;
@@ -347,8 +348,10 @@ std::expected<Image, std::string> DawnRenderer::read_back(const wgpu::CommandEnc
         &mapped);
     constexpr std::uint64_t ten_seconds_ns = 10'000'000'000ULL;
     if (instance_.WaitAny(mapping, ten_seconds_ns) != wgpu::WaitStatus::Success || !mapped) {
+        times("drawing a picture and reading it back (not finished)");
         return std::unexpected("could not read the picture back from the GPU");
     }
+    times("drawing a picture and reading it back");
 
     Image image{.width = width, .height = height, .rgba = std::vector<std::uint8_t>(std::size_t{row_bytes} * height)};
     const auto* padded = static_cast<const std::uint8_t*>(buffer.GetConstMappedRange(0, buffer_size));

@@ -49,10 +49,12 @@ DawnRenderer::~DawnRenderer() {
 
 std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, const RendererOptions& options) {
     const wgpu::InstanceDescriptor descriptor = instance_descriptor();
+    StepTimes times;
     native_instance_ = std::make_unique<dawn::native::Instance>(&descriptor);
     instance_ = wgpu::Instance(native_instance_->Get());
 
     const std::vector<wgpu::Adapter> adapters = find_adapters(*native_instance_, options);
+    times("finding the adapters");
     if (adapters.empty()) {
         std::string wanted = options.software ? "software " : "";
         if (options.api != GpuApi::automatic) {
@@ -96,12 +98,15 @@ std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, co
         return std::unexpected(std::format("could not create a GPU device on {}", adapter_info_.device));
     }
     queue_ = device_.GetQueue();
+    times("creating the device");
 
     create_scene_resources();
+    times("creating what draws the scene");
     if (window != nullptr) {
         if (auto attached = attach_to_window(window, options); !attached) {
             return attached;
         }
+        times("attaching to the window");
     }
     instance_.ProcessEvents();
     if (errors_->count > 0) {
@@ -246,12 +251,19 @@ void DawnRenderer::create_scene_resources() {
     queue_.WriteBuffer(sphere_vertices_, 0, sphere.positions.data(), vertex_bytes);
     queue_.WriteBuffer(sphere_indices_, 0, sphere.indices.data(), index_bytes);
 
+    StepTimes times;
     create_sphere_pipeline(pipeline_layout);
+    times("the pipeline for spheres");
     create_sheet_pipelines(pipeline_layout);
+    times("the pipelines for the sheet and its flat grid");
     line_pipeline_ = create_line_pipeline(pipeline_layout, "line_vertex");
+    times("the pipeline for lines");
     line_on_sheet_pipeline_ = create_line_pipeline(pipeline_layout, "line_on_sheet_vertex");
+    times("the pipeline for lines on the sheet");
     lattice_pipeline_ = create_line_pipeline(pipeline_layout, "lattice_vertex");
+    times("the pipeline for the lattice");
     create_shell_pipeline(pipeline_layout);
+    times("the pipeline for shells");
 }
 
 std::expected<void, std::string> DawnRenderer::attach_to_window(GLFWwindow* window, const RendererOptions& options) {
