@@ -92,6 +92,12 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
     stf_notice("Dawn (with Tint)" "v20261211.183201" "BSD-3-Clause" "https://dawn.googlesource.com/dawn"
         "drawing with the GPU through WebGPU (one of the two renderers)."
         "${dawn_SOURCE_DIR}/LICENSE")
+    if(STF_DXC_DLLS)
+        stf_notice("DirectX Shader Compiler (DXC)" "${STF_DXC_VERSION}" "University of Illinois/NCSA (the LLVM Release License), with the licences its own notices name"
+            "https://github.com/microsoft/DirectXShaderCompiler"
+            "compiling Dawn's shaders for Direct3D 12 on Windows. It is not compiled into the program: dxcompiler.dll beside it is as Microsoft builds it. Its source code is available at the address above."
+            "${STF_DXC_LICENSE}")
+    endif()
     stf_notice("Abseil" "(the version Dawn pins)" "Apache-2.0" "https://abseil.io"
         "used inside Dawn."
         "${dawn_SOURCE_DIR}/third_party/abseil-cpp/LICENSE")

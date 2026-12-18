@@ -11,7 +11,13 @@
 set(STF_CXX_STANDARD 23 CACHE STRING "C++ standard for Spacetime Fabric's own targets")
 set_property(CACHE STF_CXX_STANDARD PROPERTY STRINGS 23 26)
 
-set(STF_RENDERERS "dawn" CACHE STRING
+# Dawn, except on Windows, where it is bgfx (see below).
+if(WIN32)
+    set(_stf_default_renderers bgfx)
+else()
+    set(_stf_default_renderers dawn)
+endif()
+set(STF_RENDERERS "${_stf_default_renderers}" CACHE STRING
     "Rendering libraries to build: a ;-list of 'dawn' and 'bgfx', or 'none' for a headless build")
 set(STF_GPU_APIS "auto" CACHE STRING
     "Native GPU APIs compiled into the rendering library: 'auto' (all this system has), 'native' (its own alone: Metal, Direct3D 12 or Vulkan) or a ;-list of metal, d3d12, d3d11, vulkan, opengl, opengles")
@@ -66,6 +72,15 @@ else()
             message(FATAL_ERROR "STF_RENDERERS: unknown renderer '${_r}' (expected dawn, bgfx or none)")
         endif()
     endforeach()
+    # On Windows bgfx comes first, the one used unless another is asked for. Dawn translates its
+    # shaders for Direct3D when the program starts and compiles them there: with DXC, which the
+    # build puts beside the programs for Direct3D 12, in a fifth of a second; with FXC, which is
+    # all Direct3D 11 has and what Direct3D 12 falls back to without DXC, in minutes. bgfx
+    # compiles its shaders when the program is built.
+    if(WIN32 AND "bgfx" IN_LIST STF_RENDERER_LIST)
+        list(REMOVE_ITEM STF_RENDERER_LIST bgfx)
+        list(PREPEND STF_RENDERER_LIST bgfx)
+    endif()
 endif()
 if(STF_RENDERER_LIST)
     set(STF_HAS_RENDERER ON)

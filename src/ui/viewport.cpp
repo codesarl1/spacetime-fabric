@@ -243,6 +243,52 @@ void draw_trail_scale(ImDrawList* list, const view::TrailLegend& legend, std::sp
     }
 }
 
+// What the panel shows while the renderer prepares to draw the scene (compiles its shaders):
+// what it is doing and how far it has got, in the middle of the panel.
+void draw_preparation(ImDrawList* list, const gfx::Preparation& preparation, const gfx::AdapterInfo& adapter,
+                      ImVec2 origin, ImVec2 size) {
+    list->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), IM_COL32(8, 10, 16, 255));
+    if (preparation.seconds < 0.3) {
+        return; // usually over by then: a moment's wait is not worth a word
+    }
+    const ImU32 plain = IM_COL32(225, 228, 235, 255);
+    const ImU32 muted = IM_COL32(170, 190, 225, 255);
+    std::string waiting;
+    for (const std::string_view what : preparation.waiting) {
+        waiting += waiting.empty() ? "" : ", ";
+        waiting += what;
+    }
+    const std::vector<std::pair<ImU32, std::string>> lines = {
+        {plain, std::format("Compiling the shaders for {} ({}): {} of {} ready, {:.0f} s", adapter.device,
+                            gfx::to_string(adapter.api), preparation.done, preparation.total, preparation.seconds)},
+        {muted, std::format("still compiling what draws {}", waiting)},
+        {muted, preparation.kept
+                    ? std::string("They are kept: later starts with this GPU and driver need not wait.")
+                    : std::string("They are not kept (no shader cache): the next start compiles them again.")},
+        {muted, std::string("The simulation starts when the picture can be drawn.")},
+    };
+    const float line_height = ImGui::GetTextLineHeightWithSpacing();
+    float widest = 0.0F;
+    for (const auto& [color, content] : lines) {
+        widest = std::max(widest, ImGui::CalcTextSize(content.data(), content.data() + content.size()).x);
+    }
+    const float bar_height = 0.5F * line_height;
+    const float block_height = line_height * static_cast<float>(lines.size()) + 2.0F * bar_height;
+    ImVec2 at(origin.x + std::max(0.5F * (size.x - widest), 8.0F),
+              origin.y + std::max(0.5F * (size.y - block_height), 8.0F));
+    draw_label(list, at, plain, lines.front().second);
+    at.y += line_height + 0.25F * bar_height;
+    const float filled =
+        preparation.total > 0 ? static_cast<float>(preparation.done) / static_cast<float>(preparation.total) : 0.0F;
+    list->AddRectFilled(at, ImVec2(at.x + widest, at.y + bar_height), IM_COL32(40, 46, 60, 255), 2.0F);
+    list->AddRectFilled(at, ImVec2(at.x + widest * filled, at.y + bar_height), IM_COL32(110, 150, 220, 255), 2.0F);
+    at.y += bar_height + 0.75F * bar_height;
+    for (std::size_t line = 1; line < lines.size(); ++line) {
+        draw_label(list, at, lines[line].first, lines[line].second);
+        at.y += line_height;
+    }
+}
+
 } // namespace
 
 void Workspace::draw_viewport(view::Session& session, gfx::Renderer& renderer) {
@@ -263,6 +309,13 @@ void Workspace::draw_viewport(view::Session& session, gfx::Renderer& renderer) {
     const auto height = static_cast<std::uint32_t>(std::lround(size.y * density.y));
     viewport_size_ = {width, height};
 
+    // Before the renderer can draw the scene, what it is doing to get there.
+    if (const std::optional<gfx::Preparation> preparation = renderer.preparing()) {
+        draw_preparation(ImGui::GetWindowDrawList(), *preparation, renderer.adapter(), origin, size);
+        ImGui::End();
+        return;
+    }
+
     // The mouse acts on the camera through an invisible button covering the picture. The
     // view's own buttons, drawn later, lie on top of it.
     ImGui::SetNextItemAllowOverlap();
@@ -272,20 +325,35 @@ void Workspace::draw_viewport(view::Session& session, gfx::Renderer& renderer) {
     const bool hovered = ImGui::IsItemHovered();
     gfx::OrbitCamera& camera = session.camera();
     if (ImGui::IsItemActive() && (io.MouseDelta.x != 0.0F || io.MouseDelta.y != 0.0F)) {
-        if (io.KeyShift || ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
-            // Dragging with Shift held, or with the right or the middle button, moves the
-            // view: what is under the mouse goes with it.
-            session.pan(static_cast<double>(io.MouseDelta.x * density.x),
-                        static_cast<double>(io.MouseDelta.y * density.y), static_cast<double>(height));
-        } else {
-            // Dragging turns the scene with the mouse: half a turn across the width of the panel.
+        // What a drag does is the user's to say (the Preferences panel): by the button it is
+        // made with, or with Shift held.
+        const int button = ImGui::IsMouseDown(ImGuiMouseButton_Left)    ? 0
+                           : ImGui::IsMouseDown(ImGuiMouseButton_Right) ? 1
+                                                                        : 2;
+        switch (mouse_.drag(button, io.KeyShift)) {
+        case view::Drag::turn: {
+            // The scene turns with the mouse: half a turn across the width of the panel.
             const double per_unit = 3.141592653589793 / static_cast<double>(std::max(size.x, 1.0F));
             camera.orbit(-static_cast<double>(io.MouseDelta.x) * per_unit,
                          static_cast<double>(io.MouseDelta.y) * per_unit);
+            break;
+        }
+        case view::Drag::move:
+            // What is under the mouse goes with it.
+            session.pan(static_cast<double>(io.MouseDelta.x * density.x),
+                        static_cast<double>(io.MouseDelta.y * density.y), static_cast<double>(height));
+            break;
+        case view::Drag::zoom:
+            // Up comes closer: a tenth of the panel's height does what a notch of the wheel does.
+            camera.zoom(mouse_.zoom_factor(-static_cast<double>(io.MouseDelta.y) /
+                                           (0.1 * static_cast<double>(std::max(size.y, 1.0F)))));
+            break;
+        case view::Drag::nothing:
+            break;
         }
     }
     if (hovered && io.MouseWheel != 0.0F) {
-        camera.zoom(std::pow(0.85, static_cast<double>(io.MouseWheel)));
+        camera.zoom(mouse_.zoom_factor(static_cast<double>(io.MouseWheel)));
     }
 
     // Draw the scene as it is now, with this frame's camera, and place it in the panel.
@@ -475,8 +543,10 @@ void Workspace::draw_view_panel(view::Session& session) {
                           "so that lengths can be compared across the picture.\n"
                           "The buttons in the corner of the picture turn it to the\n"
                           "views of a technical drawing: from above, from the side, isometric.");
-    ImGui::TextDisabled(
-        "Drag to turn. Shift-drag or right-drag to move.\nScroll to zoom. Double-click a body to follow it.");
+    ImGui::PushTextWrapPos(0.0F);
+    ImGui::TextDisabled("%s", mouse_.description().c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::SetItemTooltip("The mouse is set up in the Preferences panel.");
 
     ImGui::SeparatorText("Bodies");
     const double true_size = view::limits::body_scale.least;

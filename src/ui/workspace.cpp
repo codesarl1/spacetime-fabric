@@ -55,6 +55,7 @@ void apply_style(float scale, std::string_view font) {
 }
 
 void Workspace::draw(view::Session& session, gfx::Renderer& renderer, const FrameInfo& info) {
+    mouse_ = info.preferences.controls;
     note_frame(session, info);
     draw_menu_bar(session, renderer, info);
 
@@ -144,9 +145,6 @@ void Workspace::draw(view::Session& session, gfx::Renderer& renderer, const Fram
     }
     if (show_about_) {
         draw_about_window();
-    }
-    if (show_demo_) {
-        ImGui::ShowDemoWindow(&show_demo_);
     }
 
     // Tabs asked to the front, as soon as Dear ImGui has put their panels in a tab bar. The
@@ -381,8 +379,6 @@ void Workspace::draw_menu_bar(view::Session& session, gfx::Renderer& renderer, c
                 ImGui::EndMenu();
             }
         }
-        ImGui::Separator();
-        ImGui::MenuItem("Dear ImGui demo", nullptr, &show_demo_);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Help")) {

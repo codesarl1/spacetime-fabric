@@ -22,6 +22,7 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -120,24 +121,47 @@ std::optional<std::size_t> body_index(int index, std::size_t count) {
                                                                  : std::nullopt;
 }
 
-// A plot of values against time: all of them, unless a person has zoomed in or moved it.
-bool begin_time_plot(const char* id, float height, const char* y_format, PlotView& view) {
+// A plot of values against time: all of them, unless a person has zoomed in or moved it. Its
+// axes are marked in plain numbers, in the units their labels name.
+// A small plot has its legend inside, in a corner.
+bool begin_time_plot(const char* id, float height, const std::string& x_label, const std::string& y_label,
+                     PlotView& view, bool small = false) {
     const ImPlotAxisFlags fit = watch_plot(id, view);
     if (!ImPlot::BeginPlot(id, ImVec2(-1.0F, height), ImPlotFlags_NoMouseText)) {
         return false;
     }
-    ImPlot::SetupAxes("days", nullptr, fit, fit);
-    ImPlot::SetupAxisFormat(ImAxis_Y1, y_format);
-    ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
+    ImPlot::SetupAxes(x_label.c_str(), y_label.c_str(), fit, fit);
+    ImPlot::SetupAxisFormat(ImAxis_X1, plain_mark);
+    ImPlot::SetupAxisFormat(ImAxis_Y1, plain_mark);
+    if (small) {
+        ImPlot::SetupLegend(ImPlotLocation_NorthWest, ImPlotLegendFlags_None);
+    } else {
+        ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
+    }
     return true;
 }
 
-std::string describe_days(double days) {
-    return format_duration(days * constants::day);
+// The largest of the values in size; 0 if there are none.
+double largest(std::span<const double> values) {
+    double most = 0.0;
+    for (const double value : values) {
+        if (std::isfinite(value)) {
+            most = std::max(most, std::abs(value));
+        }
+    }
+    return most;
 }
 
-std::string describe_relative(double value) {
-    return std::isfinite(value) ? std::format("{:.3e}", value) : std::string("-");
+// The values in a unit `unit` of theirs large, kept in `into` for plotting.
+std::span<const double> in_unit(std::span<const double> values, double unit, std::vector<double>& into) {
+    into.resize(values.size());
+    std::ranges::transform(values, into.begin(), [unit](double value) { return value / unit; });
+    return into;
+}
+
+// What an axis shows and in what: "energy [TJ]".
+std::string axis_label(std::string_view quantity, const view::Unit& unit) {
+    return unit.name.empty() ? std::string(quantity) : std::format("{} [{}]", quantity, unit.name);
 }
 
 } // namespace
@@ -306,29 +330,74 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
 
     // --- What should be conserved ------------------------------------------------------------
     ImGui::TableNextColumn();
-    ImGui::TextUnformatted("Conserved quantities: relative change");
+    // Time along the bottom of every plot here, in the unit that suits how much has passed.
+    const view::Unit time_unit = view::unit_for(view::Measure::time, largest(conservation_.days) * constants::day);
+    const std::string time_label = std::string(time_unit.name);
+    const std::span<const double> times = in_unit(conservation_.days, time_unit.size / constants::day, plotted_[0]);
+    const Describe describe_time = [time_unit](double time) { return format_duration(time * time_unit.size); };
+
+    ImGui::TextUnformatted("Conserved quantities: change since the start");
     ImGui::SetItemTooltip("Total energy, momentum and angular momentum of the system, each as defined by the law\n"
                           "of gravity in use. They should not change at all: what is plotted is the error of the\n"
-                          "integration, and should stay near 1e-16, the precision of the numbers themselves.\n"
+                          "integration. Under the mouse each change is also given relative to the quantity, which\n"
+                          "should stay near 1e-16, the precision of the numbers themselves.\n"
                           "Changing the law of gravity starts the comparison again.");
-    if (begin_time_plot("##conservation", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e", conservation_view_)) {
-        const std::array<PlotSeries, 3> series = {
-            {{"energy", conservation_.days, conservation_.energy},
-             {"momentum", conservation_.days, conservation_.momentum},
-             {"angular momentum", conservation_.days, conservation_.angular_momentum}}};
-        plot_series(series, conservation_view_, "after", describe_days, describe_relative);
-        ImPlot::EndPlot();
+    {
+        // One above the other, each in its own unit.
+        struct Conserved {
+            const char* id;
+            const char* name;
+            view::Measure measure;
+            std::span<const double> change;
+            std::span<const double> relative;
+            PlotView& plot_view;
+        };
+        const std::array<Conserved, 3> conserved = {{
+            {"##energy", "energy", view::Measure::energy, conservation_.energy_change, conservation_.energy,
+             conservation_view_},
+            {"##momentum", "momentum", view::Measure::momentum, conservation_.momentum_change, conservation_.momentum,
+             momentum_view_},
+            {"##angular-momentum", "angular momentum", view::Measure::angular_momentum,
+             conservation_.angular_momentum_change, conservation_.angular_momentum, angular_momentum_view_},
+        }};
+        const float spacing = ImGui::GetStyle().ItemSpacing.y;
+        // They share the height the other columns give one plot; below four lines each, the
+        // panel scrolls.
+        const float each = std::max((tall + (side_by_side ? 2.0F * line : 0.0F) - 2.0F * spacing) / 3.0F, 4.0F * line);
+        for (std::size_t k = 0; k < conserved.size(); ++k) {
+            const Conserved& one = conserved[k];
+            const view::Unit unit = view::unit_for(one.measure, largest(one.change));
+            // The unit alone on the axis (the legend names the quantity), which is short.
+            if (begin_time_plot(one.id, each, k + 1 == conserved.size() ? time_label : std::string("##time"),
+                                std::string(unit.name), one.plot_view, true)) {
+                const view::Measure measure = one.measure;
+                const std::array<PlotSeries, 1> series = {
+                    {{.label = one.name,
+                      .x = times,
+                      .y = in_unit(one.change, unit.size, plotted_[1 + k]),
+                      .describe_y = [measure,
+                                     unit](double value) { return view::describe(measure, value * unit.size); },
+                      .also = one.relative,
+                      .describe_also = [](double relative) { return std::format("({:.2e} relative)", relative); },
+                      .color = ImPlot::GetColormapColor(static_cast<int>(k))}}};
+                plot_series(series, one.plot_view, "after", describe_time, {});
+                ImPlot::EndPlot();
+            }
+        }
     }
 
     // --- The barycentre --------------------------------------------------------------------
     ImGui::TableNextColumn();
-    ImGui::TextUnformatted("Barycentre: departure from uniform motion [m]");
+    ImGui::TextUnformatted("Barycentre: departure from uniform motion");
     ImGui::SetItemTooltip("The centre of mass of the system moves in a straight line at constant speed.\n"
                           "How far it has strayed from that line is another measure of the integration's error.");
-    if (begin_time_plot("##barycentre", tall + (side_by_side ? 2.0F * line : 0.0F), "%.1e", barycentre_view_)) {
-        const std::array<PlotSeries, 1> series = {{{"barycentre", conservation_.days, conservation_.barycenter}}};
-        plot_series(series, barycentre_view_, "after", describe_days,
-                    [](double metres) { return view::describe_length(metres); });
+    const view::Unit drift_unit = view::unit_for(view::Measure::length, largest(conservation_.barycenter));
+    if (begin_time_plot("##barycentre", tall + (side_by_side ? 2.0F * line : 0.0F), time_label,
+                        axis_label("distance", drift_unit), barycentre_view_)) {
+        const std::array<PlotSeries, 1> series = {
+            {{"barycentre", times, in_unit(conservation_.barycenter, drift_unit.size, plotted_[4])}}};
+        plot_series(series, barycentre_view_, "after", describe_time,
+                    [drift_unit](double value) { return view::describe_length(value * drift_unit.size); });
         ImPlot::EndPlot();
     }
 
@@ -375,13 +444,18 @@ void Workspace::draw_diagnostics_panel(view::Session& session) {
     } else {
         ImGui::TextDisabled("Not in a closed orbit: passing by.");
     }
-    if (begin_time_plot("##orbit", tall, "%.3g", orbit_view_)) {
-        std::vector<PlotSeries> series = {{"turn [arcsec]", orbit_.days, orbit_.periapsis_turn}};
+    const view::Unit turn_unit =
+        view::unit_for(view::Measure::angle, std::max(largest(orbit_.periapsis_turn), largest(orbit_.predicted_turn)));
+    if (begin_time_plot("##orbit", tall, time_label, axis_label("turn", turn_unit), orbit_view_)) {
+        const std::span<const double> orbit_times = in_unit(orbit_.days, time_unit.size / constants::day, plotted_[5]);
+        std::vector<PlotSeries> series = {
+            {"turn", orbit_times, in_unit(orbit_.periapsis_turn, turn_unit.size, plotted_[6])}};
         if (!orbit_.predicted_turn.empty()) {
-            series.push_back({"relativity alone", orbit_.days, orbit_.predicted_turn});
+            series.push_back(
+                {"relativity alone", orbit_times, in_unit(orbit_.predicted_turn, turn_unit.size, plotted_[7])});
         }
-        plot_series(series, orbit_view_, "after", describe_days,
-                    [](double arcseconds) { return std::format("{:.4g} arcseconds", arcseconds); });
+        plot_series(series, orbit_view_, "after", describe_time,
+                    [turn_unit](double value) { return view::describe(view::Measure::angle, value * turn_unit.size); });
         ImPlot::EndPlot();
     }
     ImGui::EndTable();
@@ -581,7 +655,61 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
 
     ImGui::Checkbox("In step with the display", &wanted.vsync);
     ImGui::SetItemTooltip("On: a picture is shown when the display is ready for one.\n"
-                          "Off: pictures are drawn as fast as they can be, which is for measuring.");
+                          "Off: pictures are drawn as fast as they can be, which is for measuring,\n"
+                          "unless the frame rate is limited.");
+
+    // A limit on pictures a second: one of the usual ones, or any other typed in.
+    const auto limit_title = [](int limit) {
+        return limit > 0 ? std::format("{} a second", limit) : std::string("None");
+    };
+    ImGui::SetNextItemWidth(chooser);
+    if (ImGui::BeginCombo("Frame rate limit", limit_title(in_use.frame_limit).c_str())) {
+        for (const int limit : {0, 30, 60, 90, 120, 144, 165, 240}) {
+            if (ImGui::Selectable(limit_title(limit).c_str(), limit == in_use.frame_limit)) {
+                wanted.frame_limit = limit;
+            }
+        }
+        ImGui::Separator();
+        int typed = in_use.frame_limit;
+        ImGui::SetNextItemWidth(5.0F * ImGui::GetFontSize());
+        // Taken when Enter is pressed, not at every key, which would pass through other limits.
+        if (ImGui::InputInt("Other", &typed, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue)) {
+            wanted.frame_limit = std::clamp(typed, 0, view::most_frames_a_second);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SetItemTooltip("Any number of pictures a second up to %d; 0 for none. Enter takes it.",
+                              view::most_frames_a_second);
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("The most pictures drawn a second, with or without keeping step with the display:\n"
+                          "below what the display takes, it spares the GPU and the battery pictures that\n"
+                          "would hardly be seen. None: as many as the display takes, or, out of step\n"
+                          "with it, as can be drawn.");
+
+    // What is kept of the shaders compiled at earlier starts, which may be thrown away.
+    if (!info.shader_cache.empty()) {
+        if (ImGui::GetTime() - kept_shaders_counted_at_ > 2.0) {
+            kept_shaders_ = gfx::kept_shaders(info.shader_cache);
+            kept_shaders_counted_at_ = ImGui::GetTime();
+        }
+        text("Kept shaders: {}", kept_shaders_.description());
+        const std::string where = info.shader_cache.string();
+        ImGui::SetItemTooltip("%s", std::format("What Dawn compiled for the GPU at earlier starts, kept so that later\n"
+                                                "starts with the same GPU, driver and settings need not compile it\n"
+                                                "again (bgfx's shaders are compiled with the program). In:\n{}",
+                                                where)
+                                        .c_str());
+        ImGui::SameLine();
+        ImGui::BeginDisabled(kept_shaders_.files == 0);
+        if (ImGui::SmallButton("Delete")) {
+            gfx::forget_shaders(info.shader_cache);
+            kept_shaders_counted_at_ = -1.0e9; // counted again at once
+        }
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("Deletes them. Nothing else is lost: the next start with Dawn compiles them\n"
+                              "again, which takes a moment, or minutes through Direct3D 11.\n"
+                              "From the command line: --clear-shader-cache");
+    }
 
     // --- Calculating --------------------------------------------------------------------------
     ImGui::TableNextColumn();
@@ -621,6 +749,50 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
         text("Typeface: {}", font_title(in_use.typeface));
         ImGui::SetItemTooltip("The one typeface this build contains (STF_FONTS).");
     }
+
+    // How the mouse works the camera over the picture.
+    ImGui::SeparatorText("Mouse over the picture");
+    const auto drag_title = [](view::Drag drag, bool for_shift) {
+        switch (drag) {
+        case view::Drag::turn:
+            return "Turn";
+        case view::Drag::move:
+            return "Move";
+        case view::Drag::zoom:
+            return "Zoom";
+        case view::Drag::nothing:
+            return for_shift ? "As without Shift" : "Nothing";
+        }
+        return "Nothing";
+    };
+    const std::array<std::tuple<const char*, view::Drag view::MouseControls::*, bool>, 4> drags{{
+        {"Left drag", &view::MouseControls::left, false},
+        {"Right drag", &view::MouseControls::right, false},
+        {"Middle drag", &view::MouseControls::middle, false},
+        {"Shift + drag", &view::MouseControls::shift, true},
+    }};
+    for (const auto& [label, member, for_shift] : drags) {
+        ImGui::SetNextItemWidth(chooser);
+        if (ImGui::BeginCombo(label, drag_title(in_use.controls.*member, for_shift))) {
+            for (const view::Drag drag : view::all_drags) {
+                if (ImGui::Selectable(drag_title(drag, for_shift), drag == in_use.controls.*member)) {
+                    wanted.controls.*member = drag;
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+    ImGui::SetItemTooltip("What dragging does with any button while Shift is held: one button is\n"
+                          "enough to turn, move and zoom (a trackpad).");
+    ImGui::Checkbox("Invert zoom", &wanted.controls.invert_zoom);
+    ImGui::SetItemTooltip("Off: turning the wheel away from you, or dragging up, comes closer.\n"
+                          "On: it goes further away.");
+    ImGui::SetNextItemWidth(chooser);
+    ImGui::SliderInt("Zoom step", &wanted.controls.zoom_step, view::least_zoom_step, view::most_zoom_step,
+                     "%d%% a notch", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("How much closer a notch of the wheel brings the camera, as a share of its\n"
+                          "distance (further: the same step back). A drag to zoom over a tenth of the\n"
+                          "picture's height does as much.");
 
     ImGui::EndTable();
 

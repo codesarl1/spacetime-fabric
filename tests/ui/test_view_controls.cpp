@@ -140,6 +140,76 @@ TEST_CASE("the mouse turns the view, and with Shift or the right button moves it
     CHECK(application.renderer->error_count() == 0);
 }
 
+TEST_CASE("the mouse does what the preferences say it does", "[ui][gpu][window][mouse]") {
+    using stf::view::Drag;
+    Application application;
+    application.preferences.controls = {.left = Drag::move,
+                                        .right = Drag::zoom,
+                                        .middle = Drag::nothing,
+                                        .shift = Drag::turn,
+                                        .invert_zoom = false,
+                                        .zoom_step = 15};
+    Session session(*stf::make_scenario("earth-moon"));
+    session.pacer().set_paused(true);
+    application.frames(session, 3);
+    ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 middle = middle_of_the_picture();
+    const double picture_width = double{panel("Viewport")->WorkRect.GetWidth()};
+    const double picture_height = double{panel("Viewport")->WorkRect.GetHeight()};
+    const auto drag = [&](int button, float dx, float dy) {
+        io.AddMousePosEvent(middle.x + 100.0F, middle.y - 60.0F);
+        application.frames(session, 1);
+        io.AddMouseButtonEvent(button, true);
+        application.frames(session, 1);
+        io.AddMousePosEvent(middle.x + 100.0F + dx, middle.y - 60.0F + dy);
+        application.frames(session, 1);
+        io.AddMouseButtonEvent(button, false);
+        application.frames(session, 2);
+    };
+
+    // The left button moves the view.
+    stf::gfx::OrbitCamera before = session.camera();
+    drag(ImGuiMouseButton_Left, 50.0F, -20.0F);
+    CHECK(session.camera().yaw == before.yaw);
+    CHECK(session.camera().distance == before.distance);
+    CHECK_FALSE(session.settings().focus_offset.isZero());
+
+    // The right button zooms: up comes closer, a tenth of the picture's height as a notch does.
+    before = session.camera();
+    drag(ImGuiMouseButton_Right, 0.0F, -40.0F);
+    const double notches = 40.0 / (0.1 * picture_height);
+    CHECK_THAT(session.camera().distance / before.distance, WithinRel(std::pow(0.85, notches), 0.02));
+    CHECK(session.camera().yaw == before.yaw);
+
+    // The middle button does nothing.
+    before = session.camera();
+    const auto offset = session.settings().focus_offset;
+    drag(ImGuiMouseButton_Middle, 50.0F, -20.0F);
+    CHECK(session.camera().yaw == before.yaw);
+    CHECK(session.camera().distance == before.distance);
+    CHECK(session.settings().focus_offset == offset);
+
+    // With Shift, any button turns.
+    before = session.camera();
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    application.frames(session, 1);
+    drag(ImGuiMouseButton_Middle, 50.0F, 0.0F);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    application.frames(session, 1);
+    CHECK(std::abs((session.camera().yaw - before.yaw) + 50.0 * 3.141592653589793 / picture_width) < 1e-6);
+
+    // The wheel, turned the other way and by bigger steps.
+    application.preferences.controls.invert_zoom = true;
+    application.preferences.controls.zoom_step = 50;
+    io.AddMousePosEvent(middle.x, middle.y);
+    application.frames(session, 1);
+    before = session.camera();
+    io.AddMouseWheelEvent(0.0F, 1.0F);
+    application.frames(session, 2);
+    CHECK(std::abs(session.camera().distance / before.distance - 2.0) < 1e-9);
+    CHECK(application.renderer->error_count() == 0);
+}
+
 TEST_CASE("the buttons in the corner of the picture turn it to the standard views", "[ui][gpu][window]") {
     Application application;
     Session session(*stf::make_scenario("sun-earth-moon"));
@@ -404,5 +474,82 @@ TEST_CASE("a graph follows its data until zoomed, and again after a double-click
     CHECK(range().Max > now);
     io.AddMousePosEvent(-1000.0F, -1000.0F);
     application.frames(session, 1);
+    CHECK(application.renderer->error_count() == 0);
+}
+
+TEST_CASE("the Diagnostics panel marks its plots in units that suit their numbers", "[ui][gpu][window][units]") {
+    Application application;
+    Session session = session_of("earth-moon"); // a month a second
+    REQUIRE(application.workspace.show_panel("Diagnostics"));
+    application.frames(session, 60);
+    REQUIRE(in_front("Diagnostics"));
+    check_laid_out("Diagnostics");
+
+    // What the units should be, from the numbers plotted.
+    stf::view::ConservationSeries numbers;
+    stf::view::conservation_series(session.simulation().history(), numbers);
+    REQUIRE(numbers.size() > 10);
+    const auto largest = [](const std::vector<double>& values) {
+        double most = 0.0;
+        for (const double value : values) {
+            most = std::max(most, std::abs(value));
+        }
+        return most;
+    };
+    using stf::view::Measure;
+    using stf::view::unit_for;
+    const std::string time_unit(unit_for(Measure::time, largest(numbers.days) * stf::constants::day).name);
+    CHECK(time_unit == "days");
+
+    // The plots lie in the panel's table, which Dear ImGui knows them by.
+    ImGuiWindow* window = ImGui::FindWindowByName("Diagnostics");
+    REQUIRE(window != nullptr);
+    const ImGuiID table = window->GetID("plots");
+    const auto plot = [&](const char* id) {
+        ImPlotPlot* found = ImPlot::GetCurrentContext()->Plots.GetByKey(ImGui::GetIDWithSeed(id, nullptr, table));
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto label = [](const ImPlotPlot* of, ImAxis axis) {
+        const ImPlotAxis& marked = of->Axes[axis];
+        return marked.HasLabel() ? std::string(of->GetAxisLabel(marked)) : std::string();
+    };
+    struct Expected {
+        const char* id;
+        std::string y;
+        std::string x;
+    };
+    const std::vector<Expected> expected = {
+        {"##energy", std::string(unit_for(Measure::energy, largest(numbers.energy_change)).name), ""},
+        {"##momentum", std::string(unit_for(Measure::momentum, largest(numbers.momentum_change)).name), ""},
+        {"##angular-momentum",
+         std::string(unit_for(Measure::angular_momentum, largest(numbers.angular_momentum_change)).name), time_unit},
+        {"##barycentre", std::format("distance [{}]", unit_for(Measure::length, largest(numbers.barycenter)).name),
+         time_unit},
+    };
+    for (const Expected& one : expected) {
+        CAPTURE(one.id);
+        const ImPlotPlot* found = plot(one.id);
+        CHECK(label(found, ImAxis_Y1) == one.y);
+        CHECK(label(found, ImAxis_X1) == one.x);
+        CHECK_FALSE(one.y.empty());
+    }
+    const ImPlotPlot* orbit = plot("##orbit");
+    CHECK(label(orbit, ImAxis_Y1).starts_with("turn ["));
+    CHECK(label(orbit, ImAxis_X1) == time_unit);
+
+    // No mark of any of them is a power of ten.
+    for (const char* id : {"##energy", "##momentum", "##angular-momentum", "##barycentre", "##orbit"}) {
+        const ImPlotPlot* found = plot(id);
+        for (const ImAxis axis : {ImAxis_X1, ImAxis_Y1}) {
+            const ImPlotTicker& ticker = found->Axes[axis].Ticker;
+            CHECK(ticker.TickCount() > 0);
+            for (int i = 0; i < ticker.TickCount(); ++i) {
+                const std::string_view mark(ticker.GetText(i));
+                CAPTURE(id, mark);
+                CHECK(mark.find('e') == std::string_view::npos);
+            }
+        }
+    }
     CHECK(application.renderer->error_count() == 0);
 }

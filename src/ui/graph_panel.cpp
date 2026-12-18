@@ -39,17 +39,18 @@ bool graphable(const view::TrailQuantity& quantity) {
 }
 
 // The name of a series: whose, what, and from what; with its unit.
-std::string name_of(const Workspace::GraphAxis& axis, std::span<const BodyInfo> bodies) {
-    if (axis.time) {
-        return "time [days]";
+// What an axis or a series shows, with the unit it is in, if it is given one.
+std::string name_of(const Workspace::GraphAxis& axis, std::span<const BodyInfo> bodies, std::string_view unit) {
+    std::string name = "time";
+    if (!axis.time) {
+        const view::TrailQuantity& quantity = view::trail_quantity(axis.quantity);
+        name = std::format("{}: {}", body_name(bodies, axis.body, "?"), quantity.name);
+        if (quantity.from_a_body) {
+            name += std::format(" from {}", body_name(bodies, axis.from, "the barycentre"));
+        }
     }
-    const view::TrailQuantity& quantity = view::trail_quantity(axis.quantity);
-    std::string name = std::format("{}: {}", body_name(bodies, axis.body, "?"), quantity.name);
-    if (quantity.from_a_body) {
-        name += std::format(" from {}", body_name(bodies, axis.from, "the barycentre"));
-    }
-    if (!quantity.unit.empty()) {
-        name += std::format(" [{}]", quantity.unit);
+    if (!unit.empty()) {
+        name += std::format(" [{}]", unit);
     }
     return name;
 }
@@ -175,7 +176,7 @@ void Workspace::draw_graph_panel(view::Session& session) {
     graph_xs_.resize(history.size());
     if (graph_x_.time) {
         for (std::size_t k = 0; k < history.size(); ++k) {
-            graph_xs_[k] = history.time(k) / constants::day;
+            graph_xs_[k] = history.time(k);
         }
     } else {
         view::quantity_series(history, gm, graph_x_.quantity, static_cast<std::size_t>(std::max(graph_x_.body, 0)),
@@ -187,18 +188,53 @@ void Workspace::draw_graph_panel(view::Session& session) {
         const GraphAxis& axis = graph_y_[i];
         view::quantity_series(history, gm, axis.quantity, static_cast<std::size_t>(std::max(axis.body, 0)), axis.from,
                               graph_ys_[i]);
-        // Two series alike would share a name, and ImPlot would take them for one.
-        graph_labels_[i] = std::format("{}##{}", name_of(axis, bodies), i);
+    }
+
+    // Each axis in the unit that suits its numbers: the values are divided by it, and the
+    // readout multiplies them back. Up the side, one unit if all the series measure the same.
+    const auto largest = [](std::span<const double> values) {
+        double most = 0.0;
+        for (const double value : values) {
+            if (std::isfinite(value)) {
+                most = std::max(most, std::abs(value));
+            }
+        }
+        return most;
+    };
+    const view::Measure x_measure = graph_x_.time ? view::Measure::time : view::measure_of(graph_x_.quantity);
+    const view::Unit x_unit = view::unit_for(x_measure, largest(graph_xs_));
+    for (double& value : graph_xs_) {
+        value /= x_unit.size;
+    }
+    const view::Measure y_measure = view::measure_of(graph_y_.front().quantity);
+    const bool one_measure = std::ranges::all_of(
+        graph_y_, [y_measure](const GraphAxis& axis) { return view::measure_of(axis.quantity) == y_measure; });
+    double y_largest = 0.0;
+    for (const std::vector<double>& ys : graph_ys_) {
+        y_largest = std::max(y_largest, largest(ys));
+    }
+    const view::Unit y_unit = one_measure ? view::unit_for(y_measure, y_largest) : view::Unit{};
+    for (std::vector<double>& ys : graph_ys_) {
+        for (double& value : ys) {
+            value /= y_unit.size;
+        }
+    }
+    for (std::size_t i = 0; i < graph_y_.size(); ++i) {
+        // The unit is on the axis when the series share it; otherwise each is in its SI unit,
+        // and says so. Two series alike would share a name, and ImPlot would take them for one.
+        const std::string_view own_unit = view::trail_quantity(graph_y_[i].quantity).unit;
+        graph_labels_[i] = std::format("{}##{}", name_of(graph_y_[i], bodies, one_measure ? "" : own_unit), i);
     }
 
     const ImPlotAxisFlags fit = watch_plot("##graph", graph_view_);
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    const std::string x_name = name_of(graph_x_, bodies);
+    const std::string x_name = name_of(graph_x_, bodies, x_unit.name);
+    const std::string y_name = y_unit.name.empty() ? std::string() : std::format("[{}]", y_unit.name);
     if (ImPlot::BeginPlot("##graph", ImVec2(-1.0F, std::max(room.y, 8.0F * ImGui::GetFontSize())),
                           ImPlotFlags_NoMouseText)) {
-        ImPlot::SetupAxes(x_name.c_str(), nullptr, fit, fit);
-        ImPlot::SetupAxisFormat(ImAxis_X1, "%.4g");
-        ImPlot::SetupAxisFormat(ImAxis_Y1, "%.4g");
+        ImPlot::SetupAxes(x_name.c_str(), y_name.empty() ? nullptr : y_name.c_str(), fit, fit);
+        ImPlot::SetupAxisFormat(ImAxis_X1, plain_mark);
+        ImPlot::SetupAxisFormat(ImAxis_Y1, plain_mark);
         if (graph_logarithmic_) {
             ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
         }
@@ -207,14 +243,15 @@ void Workspace::draw_graph_panel(view::Session& session) {
         series.reserve(graph_y_.size());
         for (std::size_t i = 0; i < graph_y_.size(); ++i) {
             const view::TrailColor quantity = graph_y_[i].quantity;
-            series.push_back({graph_labels_[i].c_str(), graph_xs_, graph_ys_[i],
-                              [quantity](double value) { return view::describe_trail_value(quantity, value); }});
+            series.push_back({graph_labels_[i].c_str(), graph_xs_, graph_ys_[i], [quantity, y_unit](double value) {
+                                  return view::describe_trail_value(quantity, value * y_unit.size);
+                              }});
         }
         const GraphAxis across = graph_x_;
         plot_series(series, graph_view_, graph_x_.time ? "after" : "at",
-                    [across](double value) {
-                        return across.time ? format_duration(value * constants::day)
-                                           : view::describe_trail_value(across.quantity, value);
+                    [across, x_unit](double value) {
+                        return across.time ? format_duration(value * x_unit.size)
+                                           : view::describe_trail_value(across.quantity, value * x_unit.size);
                     },
                     {});
         ImPlot::EndPlot();

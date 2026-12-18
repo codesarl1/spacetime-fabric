@@ -18,9 +18,11 @@ module;
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <future>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -67,7 +69,9 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
         glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
     }
     const std::string title = std::format("Spacetime Fabric {}", stf::version());
-    GLFWwindow* window = glfwCreateWindow(1440, 900, title.c_str(), nullptr, nullptr);
+    // Until the first frame, what is being done: the window is there before it can be drawn in.
+    std::string shown_title = std::format("{} \u2014 starting the GPU", title);
+    GLFWwindow* window = glfwCreateWindow(1440, 900, shown_title.c_str(), nullptr, nullptr);
     if (window == nullptr) {
         std::println(stderr, "error: could not create a window");
         glfwTerminate();
@@ -91,10 +95,18 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
     int frames_drawn = 0;
     int gpu_errors = 0;
     const auto started = std::chrono::steady_clock::now();
+    // Renderers replaced while still compiling shaders, kept until they have finished: they
+    // cannot be destroyed before (see stf::gfx::Renderer::let_go_of_window).
+    std::vector<std::unique_ptr<stf::gfx::Renderer>> set_aside;
+    const auto set_renderer_aside = [&](std::unique_ptr<stf::gfx::Renderer>& renderer) {
+        renderer->let_go_of_window();
+        set_aside.push_back(std::move(renderer));
+    };
     {
         // What the renderer is asked for apart from the preferences: a CPU adapter.
         stf::gfx::RendererOptions others;
         others.software = options.renderer.software;
+        others.shader_cache = shader_cache_directory(options);
         const std::span<const std::string_view> renderer_names = stf::gfx::renderer_names();
         stf::view::Preferences& in_use = preferences.in_use;
         auto created = stf::gfx::create_renderer(in_use.renderer, window, stf::view::renderer_options(in_use, others));
@@ -126,7 +138,24 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
             announce();
 
             // What else this rendering library could draw with here, for the interface to offer.
-            std::vector<stf::gfx::AdapterInfo> adapters = stf::gfx::list_adapters(in_use.renderer, others);
+            // Looked for on a thread of its own: Dawn takes up to half a second over it, which
+            // the first frame need not wait for. The interface goes without it until then;
+            // a program that asks for the choices waits for it.
+            std::vector<stf::gfx::AdapterInfo> adapters;
+            std::future<std::vector<stf::gfx::AdapterInfo>> adapters_coming;
+            const auto look_for_adapters = [&](const std::string& library) {
+                adapters.clear();
+                adapters_coming = std::async(std::launch::async,
+                                             [library, others] { return stf::gfx::list_adapters(library, others); });
+            };
+            const auto adapters_found = [&](bool wait) -> const std::vector<stf::gfx::AdapterInfo>& {
+                if (adapters_coming.valid() &&
+                    (wait || adapters_coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
+                    adapters = adapters_coming.get();
+                }
+                return adapters;
+            };
+            look_for_adapters(in_use.renderer);
             const std::string preferences_file = preferences.file.string();
 
             stf::ui::Workspace workspace;
@@ -144,7 +173,8 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                 workspace.show_panel(panel);
             }
             auto previous_frame = std::chrono::steady_clock::now();
-            [[maybe_unused]] double last_frame_seconds = 0.0; // the real time the frame before took
+            std::chrono::steady_clock::time_point next_frame_due{}; // under a limit on pictures a second
+            [[maybe_unused]] double last_frame_seconds = 0.0;       // the real time the frame before took
 
             // The interface for one frame: described, drawn and shown. Between begin_frame()
             // and whatever comes after a frame.
@@ -155,11 +185,12 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                 workspace.draw(session, *renderer,
                                {.frame_seconds = elapsed,
                                 .physics_seconds = physics_seconds,
-                                .adapters = adapters,
+                                .adapters = adapters_found(false),
                                 .renderers = renderer_names,
                                 .preferences = in_use,
                                 .default_preferences = preferences.defaults,
-                                .preferences_file = preferences_file});
+                                .preferences_file = preferences_file,
+                                .shader_cache = others.shader_cache});
                 ImGui::Render();
                 renderer->end_frame();
                 ++frames_drawn;
@@ -201,7 +232,9 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
             host.save_window =
                 [&](const std::filesystem::path& file) -> std::expected<stf::control::PictureSize, std::string> {
                 // A few frames first: what a command has just asked of the interface (a panel
-                // to the front) takes the interface a frame or two to have done.
+                // to the front) takes the interface a frame or two to have done. The scene is
+                // in them, not what the renderer is still preparing.
+                renderer->finish_preparing();
                 for (int frame = 0; frame < 3; ++frame) {
                     int wide = 0;
                     int high = 0;
@@ -226,7 +259,7 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                     choices.renderers.emplace_back(name);
                 }
                 choices.gpu_apis.emplace_back(stf::gfx::to_string(stf::gfx::GpuApi::automatic));
-                for (const stf::gfx::AdapterInfo& adapter : adapters) {
+                for (const stf::gfx::AdapterInfo& adapter : adapters_found(true)) {
                     const std::string name(stf::gfx::to_string(adapter.api));
                     if (std::ranges::find(choices.gpu_apis, name) == choices.gpu_apis.end()) {
                         choices.gpu_apis.emplace_back(name);
@@ -315,6 +348,14 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                     continue;
                 }
 
+                // While the renderer prepares to draw the scene (compiles its shaders), the
+                // picture says so instead, and the simulation waits for it, so that what would
+                // have happened meanwhile is not missed. A run of so many frames waits for it
+                // before its first, so that every one it counts shows the scene.
+                if (options.frames) {
+                    renderer->finish_preparing();
+                }
+
                 // Real time since the previous frame. An automated run pretends every frame
                 // took 1/60 s, so that its result does not depend on the machine's speed. A
                 // long stall (the window being dragged, a debugger) is not made up for.
@@ -323,7 +364,20 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                 previous_frame = now;
                 last_frame_seconds = elapsed;
                 const double frame_seconds = options.frames ? 1.0 / 60.0 : std::min(elapsed, 0.25);
-                session.update(frame_seconds);
+                std::erase_if(set_aside, [](const auto& old) { return !old->preparing(); }); // finished: they go
+                const std::optional<stf::gfx::Preparation> preparation = renderer->preparing();
+                if (!preparation) {
+                    session.update(frame_seconds);
+                }
+                // The window's title says it too, where it is seen when the window is not.
+                const std::string wanted_title = preparation
+                                                     ? std::format("{} \u2014 compiling shaders, {} of {} ready", title,
+                                                                   preparation->done, preparation->total)
+                                                     : title;
+                if (wanted_title != shown_title) {
+                    glfwSetWindowTitle(window, wanted_title.c_str());
+                    shown_title = wanted_title;
+                }
                 const double physics_seconds =
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - now).count();
 
@@ -342,6 +396,20 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                         const auto rest = std::chrono::duration_cast<std::chrono::milliseconds>(shortest_frame - took);
                         ImGui_ImplGlfw_Sleep(static_cast<int>(rest.count()) + 1);
                     }
+                }
+                // A limit on pictures a second (the Preferences panel, --frame-limit), with or
+                // without keeping step with the display: a frame that is done sooner is waited
+                // out, so that no more are drawn than are wanted. Each is due a period after the
+                // one before was due, so that the time it takes to wake up is not added to every
+                // frame; after a frame later than that, the count starts again from it.
+                if (in_use.frame_limit > 0 && !options.frames) {
+                    const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                        std::chrono::duration<double>(1.0 / in_use.frame_limit));
+                    next_frame_due += period;
+                    if (next_frame_due < now) {
+                        next_frame_due = now + period;
+                    }
+                    wait_until(next_frame_due);
                 }
 
                 // Other preferences were asked for (in the Preferences panel), or a test asks for
@@ -374,6 +442,11 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                     if (wanted->typeface != in_use.typeface && stf::ui::set_font(wanted->typeface)) {
                         in_use.typeface = wanted->typeface;
                     }
+                    // So do the limit on pictures a second and what the mouse does.
+                    in_use.frame_limit = std::clamp(wanted->frame_limit, 0, stf::view::most_frames_a_second);
+                    in_use.controls = wanted->controls;
+                    in_use.controls.zoom_step =
+                        std::clamp(wanted->controls.zoom_step, stf::view::least_zoom_step, stf::view::most_zoom_step);
                     // Another rendering library, GPU API, arithmetic of the shaders or pacing:
                     // the renderer is replaced between two frames. Nothing of the scene lives
                     // on the GPU, so the new one simply draws the next. A test's request for
@@ -386,7 +459,12 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                                          (options.switch_renderer && frames_drawn == *options.switch_renderer);
                     if (replace) {
                         gpu_errors += renderer->error_count();
-                        renderer.reset(); // lets go of the window before the next one takes it
+                        adapters_found(true); // (bgfx's search reads what its renderer found)
+                        if (renderer->preparing()) {
+                            set_renderer_aside(renderer); // (destroyed, it would wait for its compilers)
+                        } else {
+                            renderer.reset(); // lets go of the window before the next one takes it
+                        }
 
                         // What is asked for; for another library, failing that, whatever API
                         // it has; and failing that, what worked before.
@@ -409,7 +487,7 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                             if (replaced) {
                                 renderer = std::move(*replaced);
                                 if (choice.renderer != in_use.renderer) {
-                                    adapters = stf::gfx::list_adapters(choice.renderer, others);
+                                    look_for_adapters(choice.renderer);
                                 }
                                 in_use = choice;
                                 break;
@@ -462,8 +540,18 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
 #endif
             if (renderer) {
                 gpu_errors += renderer->error_count();
+                if (renderer->preparing()) {
+                    set_renderer_aside(renderer);
+                }
             }
         } // the renderer and the workspace go before the interface they draw with
+    }
+    // A renderer still compiling shaders at the end would keep the program, its window frozen,
+    // until its compilers had finished. The window goes at once, and the program does not
+    // wait: what has been compiled is kept already, and the rest is compiled at the next start.
+    std::erase_if(set_aside, [](const auto& old) { return !old->preparing(); });
+    if (!set_aside.empty()) {
+        glfwHideWindow(window);
     }
 
     if (const auto& impact = session.simulation().impact()) {
@@ -475,6 +563,14 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                  elapsed.count(), frames_drawn > 0 ? 1000.0 * elapsed.count() / frames_drawn : 0.0,
                  stf::format_duration(session.display_time()), gpu_errors);
 
+    if (!set_aside.empty()) {
+        if (const char* layout_file = ImGui::GetIO().IniFilename; layout_file != nullptr) {
+            ImGui::SaveIniSettingsToDisk(layout_file); // as ImGui::DestroyContext() would have
+        }
+        std::println(said, "Not waiting for the shaders still being compiled: the next start compiles them");
+        std::fflush(nullptr);
+        std::_Exit((exit_code != 0 || gpu_errors > 0) ? 1 : 0);
+    }
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
     glfwDestroyWindow(window);

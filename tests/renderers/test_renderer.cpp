@@ -11,13 +11,22 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <iterator>
 #include <memory>
+#include <optional>
+#include <random>
 #include <span>
 #include <string>
+#include <string_view>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 #include "renderer_under_test.hpp"
@@ -177,6 +186,68 @@ TEST_CASE("shaders left to the GPU's own arithmetic draw the same simple scene",
         }
         CHECK(most <= 2);
     }
+}
+
+TEST_CASE("a renderer says how far it has got preparing to draw, and gets there", STF_RENDERER_TAG "[gpu]") {
+    // Dawn compiles its shaders on threads of its own while the program goes on; bgfx's are
+    // compiled with the program, and it is ready at once.
+    const std::unique_ptr<Renderer> renderer = make_renderer();
+    const auto began = std::chrono::steady_clock::now();
+    int done = 0;
+    while (const std::optional<stf::gfx::Preparation> preparation = renderer->preparing()) {
+        CHECK(preparation->total > 0);
+        CHECK(preparation->done >= done);
+        CHECK(preparation->done < preparation->total);
+        CHECK(std::ssize(preparation->waiting) == preparation->total - preparation->done);
+        CHECK(preparation->seconds >= 0.0);
+        CHECK_FALSE(preparation->kept); // no place to keep them was given
+        done = preparation->done;
+        REQUIRE(std::chrono::steady_clock::now() - began < std::chrono::minutes(15));
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    renderer->finish_preparing(); // nothing is left to wait for
+    CHECK_FALSE(renderer->preparing().has_value());
+    CHECK(renderer->error_count() == 0);
+}
+
+TEST_CASE("shaders kept at one start draw the same picture at the next", STF_RENDERER_TAG "[gpu]") {
+    namespace fs = std::filesystem;
+    const fs::path cache = fs::temp_directory_path() /
+                           std::format("stf-shader-cache-{}-{:08x}", STF_TEST_RENDERER, std::random_device{}());
+    fs::remove_all(cache);
+    const OrbitCamera camera = simple_camera();
+    stf::Vec3Array across(2);
+    across.set(0, camera.focus - 0.3e6 * camera.right() + 0.2e6 * camera.up());
+    across.set(1, camera.focus + 0.3e6 * camera.right() + 0.25e6 * camera.up());
+    SceneFrame frame;
+    frame.background = black;
+    frame.line_width = 3.0F;
+    SceneBuilder builder(frame, camera, 160, 120);
+    builder.add_sphere(camera.focus, 1.0e5, red, false);
+    builder.add_polyline(across.view(), 2, Vec3::Zero(), Color{0.2F, 0.8F, 0.4F, 1.0F});
+
+    std::vector<Image> pictures;
+    for (int start = 0; start < 2; ++start) {
+        CAPTURE(start);
+        auto renderer = stf::gfx::create_renderer(STF_TEST_RENDERER, nullptr, {.shader_cache = cache});
+        INFO((renderer ? std::string() : renderer.error()));
+        REQUIRE(renderer.has_value());
+        if (const auto preparation = (*renderer)->preparing()) {
+            CHECK(preparation->kept);
+        }
+        pictures.push_back(draw(**renderer, frame));
+        CHECK((*renderer)->error_count() == 0);
+    } // one renderer at a time: bgfx has no more
+    if (std::string_view(STF_TEST_RENDERER) == "dawn") {
+        // Compiled at the first start, and kept: every API Dawn draws through has something
+        // to keep.
+        std::error_code error;
+        CHECK(std::distance(fs::directory_iterator(cache, error), fs::directory_iterator()) > 0);
+    }
+    REQUIRE(pictures.size() == 2);
+    CHECK(pictures[0].rgba == pictures[1].rgba);
+    std::error_code ignored;
+    fs::remove_all(cache, ignored);
 }
 
 TEST_CASE("an empty scene is the background colour, at the size asked for", STF_RENDERER_TAG "[gpu]") {

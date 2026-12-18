@@ -70,6 +70,10 @@ install(FILES "${PROJECT_SOURCE_DIR}/include/stf/stf.h" DESTINATION "${CMAKE_INS
 install(TARGETS stf_cli RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(TARGET spacetime_fabric)
     install(TARGETS spacetime_fabric RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    # What Dawn loads beside it: DXC on Windows (cmake/RendererDependencies.cmake).
+    if(STF_DXC_DLLS)
+        install(FILES ${STF_DXC_DLLS} DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
 endif()
 
 # The licence, the credits and the notices of the open-source code go with everything

@@ -230,6 +230,27 @@ std::string describe_trail_value(TrailColor color, double value) {
     return three_digits(value);
 }
 
+Measure measure_of(TrailColor color) noexcept {
+    switch (color) {
+    case TrailColor::distance:
+        return Measure::length;
+    case TrailColor::speed:
+    case TrailColor::radial_speed:
+        return Measure::speed;
+    case TrailColor::acceleration:
+        return Measure::acceleration;
+    case TrailColor::kinetic_energy:
+    case TrailColor::potential_energy:
+    case TrailColor::orbital_energy:
+        return Measure::specific_energy;
+    case TrailColor::eccentricity:
+    case TrailColor::clock_slowing:
+    case TrailColor::body:
+        break;
+    }
+    return Measure::none;
+}
+
 gfx::Color trail_scale_color(double along, bool two_sided) {
     struct Stop {
         double at;

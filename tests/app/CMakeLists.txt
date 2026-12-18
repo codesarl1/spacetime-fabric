@@ -20,7 +20,7 @@ set_tests_properties(app.prints_credits PROPERTIES
 
 add_test(NAME app.prints_help COMMAND spacetime_fabric --help)
 set_tests_properties(app.prints_help PROPERTIES
-    PASS_REGULAR_EXPRESSION "--scenario.*--time-warp.*--list-gpu.*--gpu-api.*--no-vsync.*--shader-math.*exact.*geometry.*fast.*--fast-shader-math.*--preferences.*--frames.*--screenshot")
+    PASS_REGULAR_EXPRESSION "--scenario.*--time-warp.*--list-gpu.*--gpu-api.*--no-vsync.*--frame-limit.*--shader-math.*exact.*geometry.*fast.*--fast-shader-math.*--shader-cache.*--no-shader-cache.*--clear-shader-cache.*--preferences.*--frames.*--screenshot")
 
 add_test(NAME app.help_names_the_view_options COMMAND spacetime_fabric --help)
 set_tests_properties(app.help_names_the_view_options PROPERTIES
@@ -87,6 +87,8 @@ stf_app_rejects(unknown_gpu_api "unknown GPU API 'abacus'" --gpu-api=abacus)
 stf_app_rejects(unknown_typeface "--font needs one of .*classic[;] got 'comic'" --font comic)
 stf_app_rejects(bad_frame_count "--frames needs a positive integer, got '0'" --frames=0)
 stf_app_rejects(frame_count_as_next_argument "--frames needs a positive integer, got 'many'" --frames many)
+stf_app_rejects(frame_limit_too_high "--frame-limit needs a whole number of pictures a second from 0 .no limit. to 1000, got '1001'" --frame-limit 1001)
+stf_app_rejects(frame_limit_not_a_number "--frame-limit needs a whole number [^\n]*, got 'sixty'" --frame-limit=sixty)
 stf_app_rejects(missing_value "--scenario needs a value" --scenario)
 stf_app_rejects(empty_value "--screenshot needs a file name" --screenshot=)
 stf_app_rejects(bad_time_warp "--time-warp needs a number, got 'fast'" --time-warp fast)
@@ -162,6 +164,10 @@ add_test(NAME app.lists_no_scenarios_of_the_users_where_there_are_none
     COMMAND spacetime_fabric --list-scenarios "--scenarios-dir=${CMAKE_CURRENT_BINARY_DIR}/no-such-directory")
 set_tests_properties(app.lists_no_scenarios_of_the_users_where_there_are_none PROPERTIES
     PASS_REGULAR_EXPRESSION "\n\nYour own, in [^\n]*no-such-directory\n +\\(none yet[^\n]*\n$")
+add_test(NAME app.clears_no_shaders_where_none_are_kept
+    COMMAND spacetime_fabric --clear-shader-cache "--shader-cache=${CMAKE_CURRENT_BINARY_DIR}/no-such-directory")
+set_tests_properties(app.clears_no_shaders_where_none_are_kept PROPERTIES
+    PASS_REGULAR_EXPRESSION "^Deleted nothing from [^\n]*no-such-directory\n$")
 add_test(NAME app.help_names_the_scenario_options COMMAND spacetime_fabric --help)
 set_tests_properties(app.help_names_the_scenario_options PROPERTIES
     PASS_REGULAR_EXPRESSION "--scenario <name>.*or a scenario file.*--list-scenarios.*and your own.*--scenarios-dir <dir>")
@@ -249,6 +255,25 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
         PASS_REGULAR_EXPRESSION "Drew [0-9]+ frames.*simulated [0-9.]+ (min|h), 0 GPU error")
+
+    # Under a limit on pictures a second, out of step with the display (which would otherwise
+    # leave it to draw as fast as it can): 30 a second for two seconds, the start included,
+    # is at most 60 pictures.
+    add_test(NAME app.${_renderer}.keeps_to_a_frame_limit
+        COMMAND spacetime_fabric --renderer ${_renderer} --no-vsync --frame-limit 30 --run-for 2)
+    set_tests_properties(app.${_renderer}.keeps_to_a_frame_limit PROPERTIES
+        LABELS gpu
+        FAIL_REGULAR_EXPRESSION "GPU error:;error:"
+        PASS_REGULAR_EXPRESSION "Drew ([1-9]|[1-5][0-9]|6[0-2]) frames in 2\\.[0-9]+ s[^\n]*, 0 GPU error")
+
+    # What Dawn compiles for the GPU is kept where it is told, and drawn with at the next start.
+    if(_renderer STREQUAL "dawn")
+        add_test(NAME app.dawn.keeps_the_shaders_it_compiles
+            COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:spacetime_fabric>"
+                    "-DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/shader-cache" -P "${CMAKE_CURRENT_SOURCE_DIR}/shader_cache.cmake")
+        set_tests_properties(app.dawn.keeps_the_shaders_it_compiles PROPERTIES
+            LABELS gpu PASS_REGULAR_EXPRESSION "as expected" TIMEOUT 600)
+    endif()
 
     # The sheet in each of its forms, and the camera placed from the command line.
     add_test(NAME app.${_renderer}.draws_the_sheet_in_true_proportion
@@ -681,7 +706,7 @@ if(TARGET stf_control)
             ARGUMENTS "--renderer|${_renderer}"
             INPUT "${_sessions}/preferences.jsonl"
             LINES 6
-            OUTPUT "^{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"exact\",\"vsync\":false,\"kernels\":\"${STF_SIMD}\",\"typeface\":\"[a-z0-9]+\"},\"choices\":{\"renderer\":.[^\n]*\"${_renderer}\"[^\n]*\"kernels\":.\"scalar\",\"eigen\"[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"asked_for\":{[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"fast\",\"vsync\":false,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"width\":[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":1,\"message\":\"there is no rendering library \\\\\"glide\\\\\": there are [^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",[^\n]*\"shader_arithmetic\":\"fast\",\"vsync\":false,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n$"
+            OUTPUT "^{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"exact\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"${STF_SIMD}\",\"typeface\":\"[a-z0-9]+\"},\"choices\":{\"renderer\":.[^\n]*\"${_renderer}\"[^\n]*\"kernels\":.\"scalar\",\"eigen\"[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"asked_for\":{[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"fast\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"width\":[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":1,\"message\":\"there is no rendering library \\\\\"glide\\\\\": there are [^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",[^\n]*\"shader_arithmetic\":\"fast\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n$"
             ERRORS "GPU: [^\n]*\\(${_renderer}\\)\n.*GPU: [^\n]*\\(${_renderer}, fast shader arithmetic\\)\n.*Drew [0-9]+ frames[^\n]*, 0 GPU error")
 
         # Its picture and its window as files, of the sizes asked for and answered.

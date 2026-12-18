@@ -27,6 +27,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
             stf::gfx
             stf::spacetime)
     target_compile_definitions(stf_gfx_${_renderer}_tests PRIVATE STF_TEST_RENDERER="${_renderer}")
+    stf_place_dawn_runtime(stf_gfx_${_renderer}_tests) # every renderer of the build is linked in
     target_include_directories(stf_gfx_${_renderer}_tests PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/../gfx") # lattice_support.hpp
 
@@ -41,6 +42,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
             stf::imgui
             glfw)
     target_compile_definitions(stf_gfx_${_renderer}_window_tests PRIVATE STF_TEST_RENDERER="${_renderer}")
+    stf_place_dawn_runtime(stf_gfx_${_renderer}_window_tests)
 endforeach()
 
 # The renderers by name, what is particular to one library, and, where the build has more
@@ -56,6 +58,7 @@ if(_count GREATER 1)
     list(APPEND _sources test_renderers_agree.cpp)
 endif()
 stf_add_test(stf_renderers_tests SOURCES ${_sources} DEPS ${_deps})
+stf_place_dawn_runtime(stf_renderers_tests)
 target_include_directories(stf_renderers_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../gfx") # lattice_support.hpp
 list(JOIN STF_RENDERER_LIST "," _names)
 target_compile_definitions(stf_renderers_tests PRIVATE STF_TEST_RENDERERS="${_names}")

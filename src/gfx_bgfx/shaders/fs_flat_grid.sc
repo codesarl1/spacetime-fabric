@@ -31,5 +31,6 @@ void main()
 	float apart = clamp(depth / max(u_sheet[5].w, 1.0e-30), 0.0, 1.0);
 	float away = apart * apart * (3.0 - 2.0 * apart);
 
-	gl_FragColor = vec4(0.96, 0.84, 0.62, u_sheet[3].w * lines * fade * away);
+	STF_EXACT vec4 shown = vec4(0.96, 0.84, 0.62, u_sheet[3].w * lines * fade * away);
+	gl_FragColor = shown;
 }

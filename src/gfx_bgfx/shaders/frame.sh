@@ -14,6 +14,17 @@
 
 #include <bgfx_shader.sh>
 
+// Exact arithmetic with Direct3D. bgfx's shaderc compiles these shaders for it without the
+// compiler's IEEE strictness, and has no switch for it: a multiplication and an addition may
+// be fused and sums regrouped, which moves the sheet by pixels where it is deep. A value
+// declared STF_EXACT is computed as written (HLSL's precise), and so is everything it is
+// computed from. With Metal the renderer asks for the same when it hands bgfx a shader.
+#if BGFX_SHADER_LANGUAGE_HLSL
+#	define STF_EXACT precise
+#else
+#	define STF_EXACT
+#endif
+
 uniform mat4 u_view_rotation; // world axes to eye axes
 uniform mat4 u_projection;    // reversed depth: 1 at the near plane, 0 at infinity or the far plane
 uniform vec4 u_light;         // xyz: position relative to the eye; w: 1 if there is a light
@@ -30,8 +41,10 @@ vec4 to_clip(vec3 relative_to_eye)
 
 // The last step of every vertex shader. The projection puts depth between 0 and 1, which is
 // what every API but OpenGL takes as it is; OpenGL wants -1 to 1 and maps that back to 0 to 1.
-vec4 for_this_api(vec4 clip)
+// Where a vertex lands is computed exactly (STF_EXACT).
+vec4 for_this_api(vec4 position)
 {
+	STF_EXACT vec4 clip = position;
 #if BGFX_SHADER_LANGUAGE_GLSL
 	clip.z = 2.0 * clip.z - clip.w;
 #endif

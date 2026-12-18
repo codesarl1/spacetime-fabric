@@ -73,7 +73,10 @@ TEST_CASE("the conservation series is the history's diagnostics against time in 
                      {.energy_error = 1.0e-16 * k,
                       .momentum_error = -2.0e-17 * k,
                       .angular_momentum_error = 3.0e-18 * k,
-                      .barycenter_drift = 0.25 * k});
+                      .barycenter_drift = 0.25 * k,
+                      .energy_change = -4.0e12 * k,
+                      .momentum_change = 5.0e9 * k,
+                      .angular_momentum_change = 6.0e18 * k});
     }
     ConservationSeries series;
     series.days = {9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0}; // what was there before is replaced
@@ -90,6 +93,9 @@ TEST_CASE("the conservation series is the history's diagnostics against time in 
         CHECK(series.momentum[i] == -2.0e-17 * k);
         CHECK(series.angular_momentum[i] == 3.0e-18 * k);
         CHECK(series.barycenter[i] == 0.25 * k);
+        CHECK(series.energy_change[i] == -4.0e12 * k);
+        CHECK(series.momentum_change[i] == 5.0e9 * k);
+        CHECK(series.angular_momentum_change[i] == 6.0e18 * k);
     }
 
     stf::view::conservation_series(History(2, 4), series);

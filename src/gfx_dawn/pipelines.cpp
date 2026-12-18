@@ -87,7 +87,7 @@ void DawnRenderer::create_shell_pipeline(const wgpu::PipelineLayout& layout) {
     descriptor.depthStencil = &depth;
     descriptor.multisample.count = scene_samples;
     descriptor.fragment = &fragment;
-    shell_pipeline_ = device_.CreateRenderPipeline(&descriptor);
+    prepare(descriptor, shell_pipeline_, "the shells");
 }
 
 void DawnRenderer::create_sphere_pipeline(const wgpu::PipelineLayout& layout) {
@@ -134,7 +134,7 @@ void DawnRenderer::create_sphere_pipeline(const wgpu::PipelineLayout& layout) {
     descriptor.depthStencil = &depth;
     descriptor.multisample.count = scene_samples;
     descriptor.fragment = &fragment;
-    sphere_pipeline_ = device_.CreateRenderPipeline(&descriptor);
+    prepare(descriptor, sphere_pipeline_, "the bodies");
 }
 
 wgpu::BlendState DawnRenderer::blend_over() {
@@ -183,7 +183,8 @@ void DawnRenderer::create_sheet_pipelines(const wgpu::PipelineLayout& layout) {
         descriptor.depthStencil = &depth;
         descriptor.multisample.count = scene_samples;
         descriptor.fragment = &fragment;
-        (depth_only ? sheet_depth_pipeline_ : sheet_pipeline_) = device_.CreateRenderPipeline(&descriptor);
+        prepare(descriptor, depth_only ? sheet_depth_pipeline_ : sheet_pipeline_,
+                depth_only ? "the sheet (its depth)" : "the sheet");
     }
 
     // The flat grid: translucent lines, hidden behind what is nearer and hiding nothing.
@@ -212,11 +213,11 @@ void DawnRenderer::create_sheet_pipelines(const wgpu::PipelineLayout& layout) {
     descriptor.depthStencil = &depth;
     descriptor.multisample.count = scene_samples;
     descriptor.fragment = &fragment;
-    flat_grid_pipeline_ = device_.CreateRenderPipeline(&descriptor);
+    prepare(descriptor, flat_grid_pipeline_, "the flat grid");
 }
 
-wgpu::RenderPipeline DawnRenderer::create_line_pipeline(const wgpu::PipelineLayout& layout,
-                                                        std::string_view vertex_entry) const {
+void DawnRenderer::create_line_pipeline(const wgpu::PipelineLayout& layout, std::string_view vertex_entry,
+                                        wgpu::RenderPipeline& pipeline, std::string_view what) {
     const Shader shader = compile({"frame", "sheet_field", "lines", "lattice"});
     const bool from_points = vertex_entry != "lattice_vertex"; // the lattice's lines are worked out by the shader
 
@@ -265,7 +266,7 @@ wgpu::RenderPipeline DawnRenderer::create_line_pipeline(const wgpu::PipelineLayo
     descriptor.depthStencil = &depth;
     descriptor.multisample.count = scene_samples;
     descriptor.fragment = &fragment;
-    return device_.CreateRenderPipeline(&descriptor);
+    prepare(descriptor, pipeline, what);
 }
 
 } // namespace stf::gfx

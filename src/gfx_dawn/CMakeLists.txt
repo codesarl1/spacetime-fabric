@@ -26,6 +26,7 @@ stf_add_library(gfx_dawn
         renderer.cppm
     SOURCES
         adapters.cpp
+        cache.cpp
         pipelines.cpp
         scene.cpp
         setup.cpp

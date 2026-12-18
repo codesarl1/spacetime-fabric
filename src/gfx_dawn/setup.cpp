@@ -19,6 +19,7 @@ module;
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -26,7 +27,9 @@ module;
 #include <format>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,12 +42,19 @@ import stf.gfx;
 namespace stf::gfx {
 
 DawnRenderer::~DawnRenderer() {
+    let_go_of_window();
+}
+
+void DawnRenderer::let_go_of_window() {
     if (imgui_) {
         ImGui_ImplWGPU_Shutdown();
+        imgui_ = false;
     }
     if (surface_configured_) {
         surface_.Unconfigure();
+        surface_configured_ = false;
     }
+    surface_ = nullptr;
 }
 
 std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, const RendererOptions& options) {
@@ -93,6 +103,28 @@ std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, co
             }
         },
         errors_.get());
+    // What is compiled is kept for the next start, if a place is given: compiled once for
+    // this GPU, driver and settings, it is read back in a moment. Dawn's own key tells them
+    // apart, and changes with Dawn's version.
+    wgpu::DawnCacheDeviceDescriptor cache_descriptor;
+    if (!options.shader_cache.empty()) {
+        shader_cache_ = std::make_unique<ShaderCache>(options.shader_cache);
+        if (!shader_cache_->usable()) {
+            std::println(stderr, "note: cannot keep compiled shaders in '{}'; they are compiled anew",
+                         options.shader_cache.string());
+            shader_cache_.reset();
+        }
+    }
+    if (shader_cache_) {
+        cache_descriptor.SetDawnLoadCacheDataCallback([](std::span<const std::byte> key, std::span<std::byte> value,
+                                                         ShaderCache* cache) { return cache->load(key, value); },
+                                                      shader_cache_.get());
+        cache_descriptor.SetDawnStoreCacheDataCallback([](std::span<const std::byte> key,
+                                                          std::span<const std::byte> value,
+                                                          ShaderCache* cache) { cache->store(key, value); },
+                                                       shader_cache_.get());
+        device_descriptor.nextInChain = &cache_descriptor;
+    }
     device_ = adapter_.CreateDevice(&device_descriptor);
     if (device_ == nullptr) {
         return std::unexpected(std::format("could not create a GPU device on {}", adapter_info_.device));
@@ -100,19 +132,93 @@ std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, co
     queue_ = device_.GetQueue();
     times("creating the device");
 
-    create_scene_resources();
-    times("creating what draws the scene");
+    // What the window and the interface draw with first, compiled while nothing else is: the
+    // scene's pipelines, compiled on other threads from here on, can take minutes (Direct3D 11),
+    // and the interface says how far they have got meanwhile.
     if (window != nullptr) {
         if (auto attached = attach_to_window(window, options); !attached) {
             return attached;
         }
         times("attaching to the window");
     }
+    create_scene_resources();
+    times("setting up what draws the scene, its pipelines begun (each is said when it is ready)");
     instance_.ProcessEvents();
     if (errors_->count > 0) {
         return std::unexpected("the GPU rejected the renderer's shaders or pipelines (see the messages above)");
     }
     return {};
+}
+
+void DawnRenderer::prepare(const wgpu::RenderPipelineDescriptor& descriptor, wgpu::RenderPipeline& pipeline,
+                           std::string_view what) {
+    if (steps_.empty()) {
+        preparation_began_ = std::chrono::steady_clock::now();
+    }
+    // Called back only from WaitAny, on this thread (preparing, finish_preparing): or when
+    // Dawn is shutting down, by which time the renderer is going and nothing is put anywhere.
+    const std::size_t step = steps_.size();
+    const wgpu::Future future = device_.CreateRenderPipelineAsync(
+        &descriptor, wgpu::CallbackMode::WaitAnyOnly,
+        [this, step, &pipeline](wgpu::CreatePipelineAsyncStatus status, wgpu::RenderPipeline made,
+                                wgpu::StringView message) {
+            if (status == wgpu::CreatePipelineAsyncStatus::CallbackCancelled) {
+                return;
+            }
+            steps_[step].done = true;
+            if (tracing_steps()) {
+                // When it is seen to be ready: at the next frame,
+                // or, waiting for them in turn, once those before
+                // it are.
+                std::println(
+                    stderr, "dawn: the pipeline for {} ready after {:.3f} s", steps_[step].what,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - preparation_began_).count());
+            }
+            if (status == wgpu::CreatePipelineAsyncStatus::Success) {
+                pipeline = std::move(made);
+            } else {
+                ++errors_->count;
+                std::println(stderr, "GPU error: making what draws {}: {}", steps_[step].what,
+                             std::string_view(message));
+            }
+        });
+    steps_.push_back({.what = what, .future = future});
+}
+
+std::optional<Preparation> DawnRenderer::preparing() {
+    if (steps_.empty()) {
+        return std::nullopt;
+    }
+    Preparation preparation;
+    for (Step& step : steps_) {
+        if (!step.done) {
+            instance_.WaitAny(step.future, 0); // calls back if it is made
+        }
+        if (step.done) {
+            ++preparation.done;
+        } else {
+            preparation.waiting.push_back(step.what);
+        }
+    }
+    if (preparation.waiting.empty()) {
+        steps_.clear();
+        return std::nullopt;
+    }
+    preparation.total = static_cast<int>(steps_.size());
+    preparation.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - preparation_began_).count();
+    preparation.kept = shader_cache_ != nullptr;
+    return preparation;
+}
+
+void DawnRenderer::finish_preparing() {
+    for (Step& step : steps_) {
+        if (!step.done && instance_.WaitAny(step.future, UINT64_MAX) != wgpu::WaitStatus::Success) {
+            ++errors_->count;
+            std::println(stderr, "GPU error: could not wait for what draws {}", step.what);
+            step.done = true;
+        }
+    }
+    steps_.clear();
 }
 
 DawnRenderer::Shader DawnRenderer::compile(std::initializer_list<std::string_view> keys) const {
@@ -251,19 +357,13 @@ void DawnRenderer::create_scene_resources() {
     queue_.WriteBuffer(sphere_vertices_, 0, sphere.positions.data(), vertex_bytes);
     queue_.WriteBuffer(sphere_indices_, 0, sphere.indices.data(), index_bytes);
 
-    StepTimes times;
-    create_sphere_pipeline(pipeline_layout);
-    times("the pipeline for spheres");
+    // The sheet first: its shaders take the longest to compile.
     create_sheet_pipelines(pipeline_layout);
-    times("the pipelines for the sheet and its flat grid");
-    line_pipeline_ = create_line_pipeline(pipeline_layout, "line_vertex");
-    times("the pipeline for lines");
-    line_on_sheet_pipeline_ = create_line_pipeline(pipeline_layout, "line_on_sheet_vertex");
-    times("the pipeline for lines on the sheet");
-    lattice_pipeline_ = create_line_pipeline(pipeline_layout, "lattice_vertex");
-    times("the pipeline for the lattice");
+    create_line_pipeline(pipeline_layout, "lattice_vertex", lattice_pipeline_, "the lattice");
+    create_line_pipeline(pipeline_layout, "line_on_sheet_vertex", line_on_sheet_pipeline_, "lines on the sheet");
+    create_line_pipeline(pipeline_layout, "line_vertex", line_pipeline_, "trails and lines");
     create_shell_pipeline(pipeline_layout);
-    times("the pipeline for shells");
+    create_sphere_pipeline(pipeline_layout);
 }
 
 std::expected<void, std::string> DawnRenderer::attach_to_window(GLFWwindow* window, const RendererOptions& options) {
@@ -291,7 +391,10 @@ std::expected<void, std::string> DawnRenderer::attach_to_window(GLFWwindow* wind
     if (!ImGui_ImplWGPU_Init(&imgui)) {
         return std::unexpected("could not set up the user interface's rendering");
     }
-    imgui_ = true;
+    imgui_ = true;                               // (shut down with the renderer from here on)
+    if (!ImGui_ImplWGPU_CreateDeviceObjects()) { // now, rather than at the first frame
+        return std::unexpected("could not set up the user interface's rendering");
+    }
 
     create_blit_pipeline();
     return {};

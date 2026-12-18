@@ -55,6 +55,9 @@ int main(int argc, char** argv) {
     if (options->list_fonts) {
         return list_fonts();
     }
+    if (options->clear_shader_cache) {
+        return clear_shader_cache(*options);
+    }
 
     RunPreferences preferences = start_preferences(*options);
     stf::kernels::set_active(preferences.in_use.kernels);

@@ -8,11 +8,15 @@
 module;
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 module stf.gfx;
 
@@ -86,6 +90,62 @@ std::span<const ShaderMath> all_shader_math() noexcept {
 
 std::string AdapterInfo::description() const {
     return std::format("{:<9} {:<15} {}", to_string(api), kind, device);
+}
+
+namespace {
+
+// Calls `each` for every file of compiled shaders in `folder`, finished or still being
+// written, and for nothing else.
+template <typename Each>
+void for_each_kept_shader(const std::filesystem::path& folder, Each each) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        const fs::path& file = it->path();
+        const fs::path extension = file.extension();
+        const bool kept = extension == fs::path(kept_shader_extension);
+        const bool partial =
+            extension == fs::path(".partial") &&
+            file.native().find(fs::path(kept_shader_extension).native()) != fs::path::string_type::npos;
+        std::error_code ignored;
+        if ((kept || partial) && it->is_regular_file(ignored)) {
+            each(file, it->file_size(ignored));
+        }
+    }
+}
+
+} // namespace
+
+std::string KeptShaders::description() const {
+    if (files == 0) {
+        return "none";
+    }
+    const double kb = static_cast<double>(bytes) / 1024.0;
+    const std::string size = bytes < 1024  ? std::format("{} bytes", bytes)
+                             : kb < 1024.0 ? std::format("{:.0f} KB", kb)
+                                           : std::format("{:.1f} MB", kb / 1024.0);
+    return std::format("{} compiled shader{}, {}", files, files == 1 ? "" : "s", size);
+}
+
+KeptShaders kept_shaders(const std::filesystem::path& folder) {
+    KeptShaders kept;
+    for_each_kept_shader(folder, [&](const std::filesystem::path&, std::uintmax_t bytes) {
+        ++kept.files;
+        kept.bytes += bytes;
+    });
+    return kept;
+}
+
+KeptShaders forget_shaders(const std::filesystem::path& folder) {
+    KeptShaders forgotten;
+    for_each_kept_shader(folder, [&](const std::filesystem::path& file, std::uintmax_t bytes) {
+        std::error_code error; // in use by a renderer this moment: it stays
+        if (std::filesystem::remove(file, error)) {
+            ++forgotten.files;
+            forgotten.bytes += bytes;
+        }
+    });
+    return forgotten;
 }
 
 } // namespace stf::gfx

@@ -26,11 +26,14 @@ export namespace stf::view {
 
 /// How far the conserved quantities have moved, against time.
 struct ConservationSeries {
-    std::vector<double> days;             ///< time since the scenario's epoch [d]
-    std::vector<double> energy;           ///< change of the total energy, relative to its size
-    std::vector<double> momentum;         ///< change of the total momentum, relative
-    std::vector<double> angular_momentum; ///< change of the total angular momentum, relative
-    std::vector<double> barycenter;       ///< departure of the barycentre from uniform motion [m]
+    std::vector<double> days;                    ///< time since the scenario's epoch [d]
+    std::vector<double> energy;                  ///< change of the total energy, relative to its size
+    std::vector<double> momentum;                ///< change of the total momentum, relative
+    std::vector<double> angular_momentum;        ///< change of the total angular momentum, relative
+    std::vector<double> barycenter;              ///< departure of the barycentre from uniform motion [m]
+    std::vector<double> energy_change;           ///< change of the total energy [J]
+    std::vector<double> momentum_change;         ///< size of the change of the total momentum [N s]
+    std::vector<double> angular_momentum_change; ///< size of the change of the total angular momentum [J s]
 
     [[nodiscard]] std::size_t size() const noexcept { return days.size(); }
 };

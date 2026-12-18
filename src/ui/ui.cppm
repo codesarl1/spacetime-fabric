@@ -50,6 +50,9 @@ struct FrameInfo {
     /// The file the preferences are remembered in, for the panel to say; empty: this run
     /// remembers none.
     std::string_view preferences_file{};
+    /// The folder compiled shaders are kept in between runs, for the Preferences panel to say
+    /// what it holds and to offer to empty; empty: this run keeps none.
+    std::filesystem::path shader_cache{};
 };
 
 /// The application's window contents: a menu bar and a dock space holding the viewport and
@@ -189,9 +192,13 @@ private:
     bool show_what_if_ = true;
     bool show_preferences_ = true;
     bool show_graph_ = true;
-    bool show_demo_ = false;
     bool show_about_ = false;
     bool owns_plot_context_ = false;
+    view::MouseControls mouse_{}; // how the mouse works the camera, as this frame's preferences say
+    // What the folder of compiled shaders holds, counted now and then rather than at every frame.
+    gfx::KeptShaders kept_shaders_{};
+    double kept_shaders_counted_at_ = -1.0e9; // ImGui's clock
+
     std::optional<view::Preferences> requested_preferences_;
     view::Guide guide_;
     view::BodyChange what_if_; // the change being put together in the What if panel
@@ -227,6 +234,8 @@ private:
 
     // How each graph is looked at: following its data, or held where it was zoomed or moved.
     PlotView conservation_view_, barycentre_view_, orbit_view_, frames_view_, profile_view_, graph_view_;
+    PlotView momentum_view_, angular_momentum_view_;
+    std::array<std::vector<double>, 8> plotted_; // series in the units their plots are marked in
     // What the diagnostics plot, worked out again every frame; kept to reuse the memory.
     view::ConservationSeries conservation_;
     // The Graph panel: what it plots against what, for which system, and the numbers.

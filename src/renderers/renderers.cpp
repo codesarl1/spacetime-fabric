@@ -33,7 +33,7 @@ namespace stf::gfx {
 
 namespace {
 
-// In the order of STF_RENDERERS.
+// In the order of STF_RENDERER_LIST: that of STF_RENDERERS, with bgfx first on Windows.
 constexpr std::array<std::string_view, STF_HAVE_DAWN + STF_HAVE_BGFX> names = {
 #if STF_HAVE_DAWN && STF_HAVE_BGFX && STF_BGFX_FIRST
     "bgfx",

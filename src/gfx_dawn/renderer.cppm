@@ -29,10 +29,13 @@ module;
 #include <cstdio>
 #include <cstdlib>
 #include <expected>
+#include <filesystem>
 #include <format>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -120,6 +123,32 @@ struct ErrorLog {
     int count = 0;
 };
 
+// Compiled shaders kept in files for the next start: Dawn's cache of what it compiles, which
+// it asks for by a key of bytes that names the shader, the adapter, its driver, the settings
+// and Dawn's own version, so that what was compiled for another of them is never taken. One
+// file a key; a file is written whole or not at all. Dawn calls it from its own threads too.
+class ShaderCache {
+public:
+    // Kept in `directory`, which is created if it is not there. If it holds more than
+    // `most_bytes`, the files used longest ago go first, until half that is left.
+    explicit ShaderCache(std::filesystem::path directory, std::uintmax_t most_bytes = std::uintmax_t{64} << 20U);
+
+    // Usable: the folder exists.
+    [[nodiscard]] bool usable() const noexcept { return usable_; }
+
+    // How many bytes are kept under `key` (0: none) if `value` is empty; otherwise copies them
+    // into `value`, which must be that large, and returns how many were copied.
+    std::size_t load(std::span<const std::byte> key, std::span<std::byte> value) const;
+    // Keeps `value` under `key`.
+    void store(std::span<const std::byte> key, std::span<const std::byte> value) const;
+
+private:
+    [[nodiscard]] std::filesystem::path file_for(std::span<const std::byte> key) const;
+
+    std::filesystem::path directory_;
+    bool usable_ = false;
+};
+
 GpuApi to_api(wgpu::BackendType type);
 
 wgpu::BackendType to_backend(GpuApi api);
@@ -131,10 +160,16 @@ AdapterInfo describe(const wgpu::Adapter& adapter);
 // A Dawn instance on which waiting for a GPU operation with a timeout is allowed.
 wgpu::InstanceDescriptor instance_descriptor();
 
-// With the environment variable STF_DAWN_TRACE set, how long each step of setting the renderer
-// up, and of reading a picture back, takes is printed on the error stream. Dawn translates the
-// shaders for the GPU while the renderer is set up, which on some systems takes long; this
-// says which step the time goes to.
+// Whether the environment variable STF_DAWN_TRACE is set, which asks for how long each step of
+// setting the renderer up, of compiling what it draws with and of reading a picture back takes,
+// on the error stream. Dawn translates the shaders for the GPU and compiles them while the
+// renderer starts, which on some systems takes long; this says which step the time goes to.
+inline bool tracing_steps() {
+    static const bool wanted = std::getenv("STF_DAWN_TRACE") != nullptr;
+    return wanted;
+}
+
+// The time since the last step, said when STF_DAWN_TRACE asks for it.
 class StepTimes {
 public:
     void operator()(std::string_view step) {
@@ -146,7 +181,7 @@ public:
     }
 
 private:
-    bool wanted_ = std::getenv("STF_DAWN_TRACE") != nullptr;
+    bool wanted_ = tracing_steps();
     std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
 };
 
@@ -174,6 +209,11 @@ public:
     [[nodiscard]] int error_count() const noexcept override { return errors_->count; }
 
     // --- The scene ------------------------------------------------------------------------
+
+    [[nodiscard]] std::optional<Preparation> preparing() override;
+
+    void finish_preparing() override;
+    void let_go_of_window() override;
 
     void render_scene(const SceneFrame& frame) override;
 
@@ -230,8 +270,14 @@ private:
     // Fills in what the lattice's shader reads. Returns the number of pieces of line to draw.
     std::uint32_t upload_lattice(const LatticeFrame& lattice);
 
-    [[nodiscard]] wgpu::RenderPipeline create_line_pipeline(const wgpu::PipelineLayout& layout,
-                                                            std::string_view vertex_entry) const;
+    void create_line_pipeline(const wgpu::PipelineLayout& layout, std::string_view vertex_entry,
+                              wgpu::RenderPipeline& pipeline, std::string_view what);
+
+    // Has Dawn make a pipeline that draws the scene on threads of its own: compiling the
+    // shaders for the GPU is what takes the time. It is put in `pipeline` when it is made (see
+    // preparing()); `what` it draws is said meanwhile.
+    void prepare(const wgpu::RenderPipelineDescriptor& descriptor, wgpu::RenderPipeline& pipeline,
+                 std::string_view what);
 
     std::expected<void, std::string> attach_to_window(GLFWwindow* window, const RendererOptions& options);
 
@@ -260,8 +306,10 @@ private:
                                                               std::uint32_t width, std::uint32_t height) const;
 
     // Declared in the order they must be created; destroyed in reverse. The error log comes
-    // first because the device reports into it until its last moment.
+    // first because the device reports into it until its last moment, and the cache of
+    // shaders next because Dawn's threads keep what they compile in it until then.
     std::unique_ptr<ErrorLog> errors_ = std::make_unique<ErrorLog>();
+    std::unique_ptr<ShaderCache> shader_cache_; // none unless one is asked for
     std::unique_ptr<dawn::native::Instance> native_instance_;
     wgpu::Instance instance_;
     wgpu::Adapter adapter_;
@@ -269,6 +317,15 @@ private:
     wgpu::Device device_;
     ShaderMath shader_math_ = ShaderMath::fast; // which shaders are told to compute as written
     wgpu::Queue queue_;
+
+    // The pipelines of the scene that are being made (see prepare).
+    struct Step {
+        std::string_view what;
+        wgpu::Future future;
+        bool done = false;
+    };
+    std::vector<Step> steps_;
+    std::chrono::steady_clock::time_point preparation_began_{};
 
     // The scene.
     wgpu::Buffer frame_buffer_;

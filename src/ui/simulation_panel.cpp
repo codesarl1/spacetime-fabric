@@ -212,12 +212,29 @@ void Workspace::draw_simulation_panel(view::Session& session) {
     text("Steps last frame: {}", session.last_update().steps);
 
     // --- What should be conserved -------------------------------------------------------------
-    ImGui::SeparatorText("Conservation (relative drift)");
+    ImGui::SeparatorText("Conservation: change since the start");
+    ImGui::SetItemTooltip("How much each quantity, which should not change at all, has changed: the error of\n"
+                          "the integration. In brackets, the change relative to the quantity itself.");
     const Diagnostics diagnostics = simulation.diagnostics();
-    text("Energy            {:+.2e}", diagnostics.energy_error);
-    text("Momentum          {:.2e}", diagnostics.momentum_error);
-    text("Angular momentum  {:.2e}", diagnostics.angular_momentum_error);
-    text("Barycentre moved  {}", format_length(diagnostics.barycenter_drift));
+    using view::Measure;
+    if (ImGui::BeginTable("conservation", 2, ImGuiTableFlags_SizingFixedFit)) {
+        const auto row = [](const char* name, const std::string& value) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(name);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(value.c_str());
+        };
+        row("Energy", std::format("{} ({:+.2e})", view::describe(Measure::energy, diagnostics.energy_change),
+                                  diagnostics.energy_error));
+        row("Momentum", std::format("{} ({:.2e})", view::describe(Measure::momentum, diagnostics.momentum_change),
+                                    diagnostics.momentum_error));
+        row("Angular momentum",
+            std::format("{} ({:.2e})", view::describe(Measure::angular_momentum, diagnostics.angular_momentum_change),
+                        diagnostics.angular_momentum_error));
+        row("Barycentre moved", view::describe(Measure::length, diagnostics.barycenter_drift));
+        ImGui::EndTable();
+    }
     if (simulation.acting(Effect::figures)) {
         ImGui::Spacing();
         paragraph("The shapes of the bodies turn the orbits: the angular momentum the orbits lose would go "
