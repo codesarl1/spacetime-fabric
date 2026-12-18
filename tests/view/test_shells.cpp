@@ -672,7 +672,13 @@ TEST_CASE("every scenario has shells, from every body and from the barycentre", 
     int others_without_shells = 0;
     for (const stf::ScenarioInfo& info : stf::scenario_catalogue()) {
         const Scenario scenario = *stf::make_scenario(info.key);
-        for (int focus = -1; focus < static_cast<int>(scenario.state.size()); ++focus) {
+        // A mission: from the bodies it is about. Its others are the solar system's, which
+        // that scenario has from every body.
+        const bool mission = scenario.framed > 0 && std::ranges::any_of(scenario.bodies, [](const stf::BodyInfo& body) {
+                                 return body.kind == stf::BodyKind::spacecraft;
+                             });
+        const int bodies = static_cast<int>(mission ? scenario.framed : scenario.state.size());
+        for (int focus = -1; focus < bodies; ++focus) {
             // Each field in the view a scenario is first shown in (of some, the close pair
             // without its far companion) and in the one that shows every body.
             constexpr std::array<std::pair<FieldFrame, bool>, 4> views = {{{FieldFrame::local, false},
