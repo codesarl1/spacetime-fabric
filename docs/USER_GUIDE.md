@@ -165,8 +165,8 @@ Choosing another rendering library, GPU API or arithmetic for the shaders in the
 panel replaces the renderer while the simulation carries on; nothing of the scene is kept on
 the GPU. (On macOS there is only Metal to choose as the API.)
 
-Pictures keep step with the display unless asked not to: as many a second as it shows, and
-no more. A *Frame rate limit* (none unless chosen; `--frame-limit <n>` on the command line)
+Pictures keep step with the display (*VSync* in the Preferences panel, on unless turned off;
+`--no-vsync` on the command line): as many a second as it shows, and no more. A *Frame rate limit* (none unless chosen; `--frame-limit <n>` on the command line)
 holds them to fewer, with or without keeping step: at 60 a second a display that takes 144
 is given 60, which spares the GPU, the fan and the battery. Out of step with the display and
 without a limit, pictures are drawn as fast as they can be, which is for measuring.

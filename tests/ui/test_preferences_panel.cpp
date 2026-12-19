@@ -136,7 +136,7 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     CHECK(stf::ui::current_font() == typeface_in_use);
 
     // Whether pictures wait for the display.
-    press("Preferences", "preferences>In step with the display");
+    press("Preferences", "preferences>VSync");
     application.frames(session, 2);
     wanted = workspace.take_preferences();
     REQUIRE(wanted.has_value());
@@ -145,7 +145,7 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     CHECK(*wanted == expected);
     application.preferences.vsync = false;
     application.frames(session, 2);
-    press("Preferences", "preferences>In step with the display");
+    press("Preferences", "preferences>VSync");
     application.frames(session, 2);
     wanted = workspace.take_preferences();
     REQUIRE(wanted.has_value());
@@ -154,7 +154,7 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     application.frames(session, 2);
 
     // The most pictures a second: one of the usual limits, and none again.
-    pick("Frame rate limit", "60 a second");
+    pick("Frame rate limit", "60");
     wanted = workspace.take_preferences();
     REQUIRE(wanted.has_value());
     expected = in_use;
@@ -162,7 +162,7 @@ TEST_CASE("the Preferences panel asks for what is chosen in it and changes nothi
     CHECK(*wanted == expected);
     application.preferences.frame_limit = 60;
     application.frames(session, 2);
-    pick("Frame rate limit", "60 a second"); // which it is
+    pick("Frame rate limit", "60"); // which it is
     CHECK_FALSE(workspace.take_preferences().has_value());
     pick("Frame rate limit", "None");
     wanted = workspace.take_preferences();

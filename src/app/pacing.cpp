@@ -9,6 +9,9 @@
 
 module;
 
+#include <GLFW/glfw3.h>
+
+#include <algorithm>
 #include <chrono>
 #include <ratio>
 #include <thread>
@@ -60,5 +63,21 @@ void wait_until(std::chrono::steady_clock::time_point deadline) {
 }
 
 #endif
+
+std::chrono::steady_clock::duration shortest_wait_for_a_display() {
+    int count = 0;
+    GLFWmonitor** const monitors = glfwGetMonitors(&count);
+    int fastest = 0; // pictures a second
+    for (int i = 0; i < count; ++i) {
+        if (const GLFWvidmode* const mode = glfwGetVideoMode(monitors[i]); mode != nullptr) {
+            fastest = std::max(fastest, mode->refreshRate);
+        }
+    }
+    if (fastest <= 0) {
+        return std::chrono::milliseconds(2);
+    }
+    return std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+        std::chrono::duration<double>(0.5 / fastest));
+}
 
 } // namespace stf::app

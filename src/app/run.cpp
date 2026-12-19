@@ -128,9 +128,10 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
             std::unique_ptr<stf::gfx::Renderer> renderer = std::move(*created);
             // What draws, said at the start and whenever it changes.
             const auto announce = [&] {
-                const std::string_view arithmetic = in_use.shader_math == stf::gfx::ShaderMath::fast
-                                                        ? ", fast shader arithmetic"
-                                                    : in_use.shader_math == stf::gfx::ShaderMath::exact_geometry
+                // What the renderer does, which may be less exact than what was asked for.
+                const stf::gfx::ShaderMath math = renderer->shader_math();
+                const std::string_view arithmetic = math == stf::gfx::ShaderMath::fast ? ", fast shader arithmetic"
+                                                    : math == stf::gfx::ShaderMath::exact_geometry
                                                         ? ", shader arithmetic exact for geometry only"
                                                         : "";
                 std::println(said, "GPU: {}  ({}{})", renderer->adapter().description(), renderer->name(), arithmetic);
@@ -174,7 +175,11 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
             }
             auto previous_frame = std::chrono::steady_clock::now();
             std::chrono::steady_clock::time_point next_frame_due{}; // under a limit on pictures a second
-            [[maybe_unused]] double last_frame_seconds = 0.0;       // the real time the frame before took
+            // How soon a frame that keeps step with the display may come back (see below); looked
+            // at again now and then, for a display connected or set to another rate meanwhile.
+            auto display_wait = shortest_wait_for_a_display();
+            auto display_wait_found = previous_frame;
+            [[maybe_unused]] double last_frame_seconds = 0.0; // the real time the frame before took
 
             // The interface for one frame: described, drawn and shown. Between begin_frame()
             // and whatever comes after a frame.
@@ -387,15 +392,17 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
                 // the display has taken the frame, but not always: bgfx shows nothing in a
                 // window that cannot be seen (the screen locked, say) and returns at once, and
                 // the loop would then run thousands of times a second for nobody. A frame that
-                // comes back sooner than any display would take it is waited out. Automated
-                // runs count their frames and are not held up.
+                // comes back in less than half the time between two pictures on the fastest
+                // display is waited out, with the precise clock: Windows' Sleep of a millisecond
+                // or four takes until the next tick of its clock, 15.6 ms, which held a 165 Hz
+                // display to 60 pictures a second. Automated runs count their frames and are not
+                // held up.
                 if (in_use.vsync && !options.frames) {
-                    constexpr auto shortest_frame = std::chrono::milliseconds(4);
-                    const auto took = std::chrono::steady_clock::now() - now;
-                    if (took < shortest_frame) {
-                        const auto rest = std::chrono::duration_cast<std::chrono::milliseconds>(shortest_frame - took);
-                        ImGui_ImplGlfw_Sleep(static_cast<int>(rest.count()) + 1);
+                    if (now - display_wait_found > std::chrono::seconds(2)) {
+                        display_wait = shortest_wait_for_a_display();
+                        display_wait_found = now;
                     }
+                    wait_until(now + display_wait);
                 }
                 // A limit on pictures a second (the Preferences panel, --frame-limit), with or
                 // without keeping step with the display: a frame that is done sooner is waited

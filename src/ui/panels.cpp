@@ -71,6 +71,10 @@ const char* shader_math_title(gfx::ShaderMath math) {
     return "";
 }
 
+// Why a renderer computes less exactly than it was asked to.
+constexpr const char* less_exact_than_asked = "This renderer has no means to ask the GPU for what was asked for here,\n"
+                                              "and the GPU computes as it likes.";
+
 std::string_view shader_math_note(gfx::ShaderMath math) {
     switch (math) {
     case gfx::ShaderMath::exact:
@@ -530,8 +534,17 @@ void Workspace::draw_performance_panel(view::Session& session, gfx::Renderer& re
     text("{}", adapter.device);
     text("{}{}", adapter.kind, adapter.software ? ", on the CPU" : "");
     text("Renderer: {} on {}", renderer.name(), gfx::to_string(adapter.api));
-    text("Shader arithmetic: {}", shader_math_title(info.preferences.shader_math));
-    ImGui::SetItemTooltip("%s", std::string(shader_math_note(info.preferences.shader_math)).c_str());
+    // What the renderer does, which may be less exact than what was asked for.
+    const gfx::ShaderMath math_in_use = renderer.shader_math();
+    if (math_in_use == info.preferences.shader_math) {
+        text("Shader arithmetic: {}", shader_math_title(math_in_use));
+        ImGui::SetItemTooltip("%s", std::string(shader_math_note(math_in_use)).c_str());
+    } else {
+        text("Shader arithmetic: {} ({} asked for)", shader_math_title(math_in_use),
+             shader_math_title(info.preferences.shader_math));
+        ImGui::SetItemTooltip("%s",
+                              std::format("{}\n\n{}", shader_math_note(math_in_use), less_exact_than_asked).c_str());
+    }
     if (ImGui::Button("Preferences...")) {
         show_panel(preferences_title);
     }
@@ -652,16 +665,19 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
                           "arranged to be exact enough in single precision if it is done as written.\n"
                           "Now: %s",
                           std::string(shader_math_note(in_use.shader_math)).c_str());
+    if (const gfx::ShaderMath math_in_use = renderer.shader_math(); math_in_use != in_use.shader_math) {
+        ImGui::TextDisabled("In use here: %s", shader_math_title(math_in_use));
+        ImGui::SetItemTooltip("%s", less_exact_than_asked);
+    }
 
-    ImGui::Checkbox("In step with the display", &wanted.vsync);
-    ImGui::SetItemTooltip("On: a picture is shown when the display is ready for one.\n"
+    ImGui::Checkbox("VSync", &wanted.vsync);
+    ImGui::SetItemTooltip("In step with the display (vertical sync).\n"
+                          "On: a picture is shown when the display is ready for one.\n"
                           "Off: pictures are drawn as fast as they can be, which is for measuring,\n"
                           "unless the frame rate is limited.");
 
     // A limit on pictures a second: one of the usual ones, or any other typed in.
-    const auto limit_title = [](int limit) {
-        return limit > 0 ? std::format("{} a second", limit) : std::string("None");
-    };
+    const auto limit_title = [](int limit) { return limit > 0 ? std::to_string(limit) : std::string("None"); };
     ImGui::SetNextItemWidth(chooser);
     if (ImGui::BeginCombo("Frame rate limit", limit_title(in_use.frame_limit).c_str())) {
         for (const int limit : {0, 30, 60, 90, 120, 144, 165, 240}) {

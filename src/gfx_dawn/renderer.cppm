@@ -206,6 +206,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "dawn"; }
     [[nodiscard]] const AdapterInfo& adapter() const noexcept override { return adapter_info_; }
+    [[nodiscard]] ShaderMath shader_math() const noexcept override { return shader_math_; }
     [[nodiscard]] int error_count() const noexcept override { return errors_->count; }
 
     // --- The scene ------------------------------------------------------------------------

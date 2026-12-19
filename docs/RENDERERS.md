@@ -79,6 +79,18 @@ the rest was FXC over the one that draws lines on the sheet, which no number of 
 shortens. The next start took 0.9 s. On Direct3D 12 with DXC the cache takes a start from
 0.8 s to 0.65 s. bgfx stays first on Windows, as it was made while Dawn took minutes there.
 
+Drawing through Direct3D 11 is slow with Dawn: a frame of the sheet keeps that RTX 3070 busy
+for 21 ms with exact geometry and 30 ms with exact arithmetic, where Direct3D 12 (DXC) and
+bgfx through Direct3D 11 (shaders compiled with the build) take about 1 ms. Dawn has FXC
+compile at its lowest level of optimisation unless told otherwise. Telling it not to optimise
+at all (Dawn's `d3d_skip_shader_optimizations`, which the environment variable
+`STF_DAWN_TOGGLES` turns on, as it does any of Dawn's toggles: `a,b,-c` turns a and b on and
+c off) takes the first start from minutes to 17 s, and a frame of the sheet from 21 ms to 32.
+Whether FXC's full optimisation (`fxc_optimizations`) makes the frames short has not been
+measured: it takes longer still to start (over fifteen minutes, three starts side by side).
+Frame rates measured while Dawn is compiling count the pictures that say so, which take next
+to nothing: a run that simulated no time measured them.
+
 A compile cannot be stopped, and a Dawn device that is destroyed waits for those under way.
 So a renderer that is replaced while it compiles (another API chosen in the Preferences panel)
 only lets go of the window (`Renderer::let_go_of_window`) and is destroyed once it has
@@ -411,7 +423,7 @@ which the other rows came out 15 to 20 % slower than recorded there):
 |---|---|---|
 | Metal (macOS) | yes; **run** | yes; **run** |
 | Direct3D 12 (Windows) | yes; **run**, the tests (DXC; seven minutes of starting with FXC) | yes; **run**, the tests |
-| Direct3D 11 (Windows) | yes; **run** the application (FXC: 6 min 48 s the first time, 0.9 s from the cache) | yes; **run** |
+| Direct3D 11 (Windows) | yes; **run** the application (FXC: 6 min 48 s the first time, 0.9 s from the cache; the sheet 21 to 30 ms a frame) | yes; **run** |
 | Vulkan (Windows, Linux) | yes; **run** on Windows | yes; **run** on Windows |
 | OpenGL (Linux) | yes | yes, 4.3 |
 | OpenGL (Windows) | no; Direct3D 11 is its fallback | yes, 4.3; **run** |
@@ -481,8 +493,9 @@ line of sight.
   above are all of the Mac. Linux has run only in CI, on software Vulkan.
 - **Dawn's tests through Direct3D 11.** It has only FXC, and its first start takes nearly
   seven minutes: longer than a test is given. The application has run through it.
-- **Frames in a visible window**: pacing with the display, latency, resizing, a
-  high-density display. The screen was locked.
+- **Frames in a visible window**: latency, resizing, a high-density display. Keeping step
+  with a 165 Hz display on Windows has been measured (164 and 165 a second with bgfx and
+  Dawn); on the Mac the screen was locked.
 - **Start-up on a machine that has never run the program.** The operating system keeps
   compiled shaders; the figures above are with them, or of a first run after a build.
 - **Power**, and the efficiency cores.

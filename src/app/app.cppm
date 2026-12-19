@@ -142,6 +142,10 @@ namespace stf::app {
 // Windows).
 void wait_until(std::chrono::steady_clock::time_point deadline);
 
+// Half the time between two pictures on the fastest display connected (GLFW must be
+// initialised): a frame that waited for a display took longer. 2 ms if no display says.
+[[nodiscard]] std::chrono::steady_clock::duration shortest_wait_for_a_display();
+
 // Writes a picture to a PNG file.
 [[nodiscard]] std::expected<void, std::string> write_png(const stf::gfx::Image& image, const std::string& path);
 

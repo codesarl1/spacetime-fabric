@@ -23,12 +23,14 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <expected>
 #include <format>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <print>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -124,6 +126,36 @@ std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, co
                                                           ShaderCache* cache) { cache->store(key, value); },
                                                        shader_cache_.get());
         device_descriptor.nextInChain = &cache_descriptor;
+    }
+    // Dawn's own switches, by name, for trying them out: STF_DAWN_TOGGLES=a,b,-c turns a and b
+    // on and c off (Dawn's Toggles.cpp lists them; it reports names it does not know). On
+    // Direct3D 11, d3d_skip_shader_optimizations takes the first start from six minutes to 17 s
+    // and a frame of the sheet from 21 ms to 32 (NVIDIA RTX 3070; see docs/RENDERERS.md).
+    std::vector<std::string> toggle_names;
+    if (const char* const asked = std::getenv("STF_DAWN_TOGGLES"); asked != nullptr) {
+        for (const auto part : std::string_view(asked) | std::views::split(',')) {
+            if (!std::string_view(part).empty()) {
+                toggle_names.emplace_back(std::string_view(part));
+            }
+        }
+    }
+    std::vector<const char*> enabled_toggles;
+    std::vector<const char*> disabled_toggles;
+    for (const std::string& name : toggle_names) {
+        if (name.starts_with('-')) {
+            disabled_toggles.push_back(name.c_str() + 1);
+        } else {
+            enabled_toggles.push_back(name.c_str());
+        }
+    }
+    wgpu::DawnTogglesDescriptor toggles;
+    if (!toggle_names.empty()) {
+        toggles.enabledToggleCount = enabled_toggles.size();
+        toggles.enabledToggles = enabled_toggles.data();
+        toggles.disabledToggleCount = disabled_toggles.size();
+        toggles.disabledToggles = disabled_toggles.data();
+        toggles.nextInChain = device_descriptor.nextInChain;
+        device_descriptor.nextInChain = &toggles;
     }
     device_ = adapter_.CreateDevice(&device_descriptor);
     if (device_ == nullptr) {

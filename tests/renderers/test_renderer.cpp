@@ -167,6 +167,9 @@ TEST_CASE("shaders left to the GPU's own arithmetic draw the same simple scene",
         auto renderer = stf::gfx::create_renderer(STF_TEST_RENDERER, nullptr, {.shader_math = math});
         INFO((renderer ? std::string() : renderer.error()));
         REQUIRE(renderer.has_value());
+        // What it does is what was asked for, or less exact, never more.
+        const auto rank = [](stf::gfx::ShaderMath of) { return std::ranges::find(stf::gfx::all_shader_math(), of); };
+        CHECK(rank((*renderer)->shader_math()) >= rank(math));
         pictures.push_back(draw(**renderer, frame));
         CHECK((*renderer)->error_count() == 0);
     } // one renderer at a time: bgfx has no more

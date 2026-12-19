@@ -155,6 +155,9 @@ public:
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
     /// The adapter in use.
     [[nodiscard]] virtual const AdapterInfo& adapter() const noexcept = 0;
+    /// How its shaders carry out their arithmetic: as RendererOptions::shader_math asks, or as
+    /// the GPU likes where the renderer has no means to ask for it.
+    [[nodiscard]] virtual ShaderMath shader_math() const noexcept = 0;
 
     // --- The scene ------------------------------------------------------------------------
 

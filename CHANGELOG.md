@@ -7,6 +7,22 @@ change the C interface, the commands and the CMake package.
 
 ## [Unreleased]
 
+### Changed
+
+- The `GPU:` line, the Performance panel and the Preferences panel say what arithmetic the
+  shaders use when it is less exact than was asked for (a GPU that cannot be asked).
+- The Preferences panel calls keeping step with the display **VSync**, and gives frame rate
+  limits as plain numbers.
+
+### Fixed
+
+- **In step with the display on Windows:** the program drew at most about 60 pictures a
+  second with Dawn, and about 110 with bgfx, whatever the display's rate. A frame that came
+  back from the display sooner than one could take it was waited out with a sleep that
+  Windows ends only at the next tick of its 15.6 ms clock. It is now waited out with the
+  precise timer the frame rate limit uses, and only if it took less than half the time
+  between two pictures on the fastest display connected: 165 a second on a 165 Hz display.
+
 ## [0.1.0] - 2026-12-19
 
 The first public version.
