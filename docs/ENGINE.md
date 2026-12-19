@@ -6,8 +6,7 @@ your own, in C++, in C or in any language that can load a C library, or from the
 line. How the engine is built inside is in [ARCHITECTURE.md](ARCHITECTURE.md); what it
 computes, and from which equations, in [PHYSICS.md](PHYSICS.md).
 
-Verified on macOS (Apple silicon) only, like the rest of the project: the Linux and Windows
-paths of what follows are written and have not been run.
+Built and tested on macOS, Windows and Linux (see the README's *Platforms*).
 
 ## 1. What the engine is
 
@@ -92,7 +91,7 @@ library), `python/shells.py` loads the shared library with `ctypes`.
 ## 4. The C interface
 
 One header, [`include/stf/stf.h`](../include/stf/stf.h), which is also its reference: every
-function is described there. 65 functions, `STF_API_VERSION 1`.
+function is described there. 71 functions, `STF_API_VERSION 1`.
 
 ```c
 #include <stf/stf.h>
@@ -144,9 +143,11 @@ Its rules, in short (the header has them in full):
   `stf_last_error()`. Nothing is thrown across the interface and nothing is printed.
 - One thread at a time for one simulation; different simulations may be used from different
   threads at once.
-- A step is as long as `stf_step_size()` says, except while two bodies pass close to each
-  other: then the engine takes shorter ones of its own accord, and `stf_time()` tells how
-  far time went.
+- A step is as long as `stf_step_size()` says, unless that is too long for the system (more
+  than a 32nd of the time in which the quickest pair of bodies changes its motion): then the
+  engine halves it of its own accord, as often as it takes, and `stf_time()` tells how far
+  time went. A step set too long is shortened every time; otherwise it happens while two
+  bodies pass close to each other.
 - The shared library shows the functions of the header and nothing of the engine behind
   them (a test compares what it exports with the header).
 
@@ -180,14 +181,16 @@ without that option, at the start and at the end. As CSV (a header, then one lin
 instant: time, Julian date, body, position, velocity) or as JSON, one object a line. A state
 is printed after the first step at or past each instant asked for; nothing is interpolated.
 A summary (steps, time, how well the energy was kept) goes to the error output, so that it
-does not get into the table.
+does not get into the table. A step longer than the system allows is halved until it is short
+enough, and the summary says so: for the Earth and the Moon anything from about 3.3 hours up
+becomes 3 hours.
 
 | Status | Meaning |
 |---|---|
 | 0 | done |
 | 1 | could not be done: no such scenario, a file that cannot be read or is not a scenario |
 | 2 | asked wrongly: an unknown command or option, a value that is none |
-| 3 | the run stopped early: two bodies met, or the step is too long for the system. Where it got to is printed, and why is said on the error output |
+| 3 | the run stopped early: two bodies met, the step is too long for the system, or two bodies are at the same place. Where it got to is printed, and why is said on the error output |
 
 `stf --help` has every option; `stf --version` says which implementations of the inner
 loops the build has.

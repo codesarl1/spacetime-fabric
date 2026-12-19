@@ -13,6 +13,7 @@ module;
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -217,9 +218,16 @@ void scale_relative_velocity(Scenario& scenario, std::size_t body, std::size_t a
 /// except a black hole's, which is its mass.
 void set_gm(Scenario& scenario, std::size_t body, double gm);
 
+/// Words that name something other than a body wherever a body can be named ("barycentre",
+/// "barycenter": the centre of mass of all of them; "every": all of them), so no body has one
+/// of them as its key.
+[[nodiscard]] bool reserved_body_key(std::string_view key) noexcept;
+
 /// Adds a body at a position and with a velocity given relative to body `around`, or to the
 /// origin of the coordinates if there is no such body. The others stay as they are. Its key
-/// is made to differ from theirs. Returns its index.
+/// is made to differ from theirs and from the reserved words, and to read back from a
+/// scenario's text as it is: on one line, without '#' and blanks at either end ("body" if
+/// nothing is left). Returns its index.
 std::size_t add_body(Scenario& scenario, BodyInfo body, const RelativeState& relative,
                      std::optional<std::size_t> around = std::nullopt);
 
@@ -237,13 +245,19 @@ void remove_body(Scenario& scenario, std::size_t body);
 
 /// Reads such a text. What is wrong with it is said with the number of the line. A text that
 /// gives the scenario no key ("scenario = ...") gets "custom"; one without a name, its key.
+/// A black hole given no radius gets that of its horizon. Two bodies at the same place are
+/// refused: the pull between them has no value.
 [[nodiscard]] std::expected<Scenario, std::string> parse_scenario(std::string_view text);
 
 /// The ending of a scenario's file: ".stf".
 inline constexpr std::string_view scenario_file_ending = ".stf";
 
+/// The largest scenario file that is read [bytes]: 16 MiB, room for some 200 000 bodies.
+inline constexpr std::uintmax_t scenario_file_limit = std::uintmax_t{16} << 20U;
+
 /// Reads a scenario from a file of such text. One that gives itself no key gets the name of
-/// its file, without the ending. What is wrong is said with the name of the file.
+/// its file, without the ending. What is wrong is said with the name of the file. Only an
+/// ordinary file of at most scenario_file_limit bytes is read.
 [[nodiscard]] std::expected<Scenario, std::string> read_scenario_file(const std::filesystem::path& file);
 
 /// Writes a scenario to a file as such text, in place of what the file held, making the

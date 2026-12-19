@@ -301,7 +301,7 @@ cmake --install build/headless-release --prefix <prefix>
 | | |
 |---|---|
 | From C++ | `find_package(SpacetimeFabric)`, link `stf::engine`, `import stf.engine;` (with the Clang that built it) |
-| From C, with any compiler | `#include <stf/stf.h>`, link `stf::c` or `libstf`: 65 functions for scenarios, stepping, the law of gravity, what is conserved, changing the system, the field, and the three forms of the fabric as numbers |
+| From C, with any compiler | `#include <stf/stf.h>`, link `stf::c` or `libstf`: 71 functions for scenarios, stepping, the law of gravity, what is conserved, changing the system, the field, and the three forms of the fabric as numbers |
 | From anything that loads C libraries | `libstf`, e.g. with Python's `ctypes` ([examples/python/shells.py](examples/python/shells.py)) |
 | From a shell | `stf run solar-system --for 1yr --every 30d > planets.csv` (also `list`, `scenario`, `--format json`, `--model newton`, `--effects none`, `--file`) |
 

@@ -14,8 +14,10 @@
 
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 
 import stf.core;
@@ -85,9 +87,17 @@ std::vector<double> radii_of(const stf::Scenario& scenario) {
     return radii;
 }
 
-// The scenario that goes on from where the simulation is.
+// The scenario that goes on from where the simulation is, with the step it is set to.
 stf::Scenario as_it_is(const stf::Simulation& simulation) {
-    return stf::continued(simulation.scenario(), simulation.state(), simulation.time());
+    stf::Scenario scenario = stf::continued(simulation.scenario(), simulation.state(), simulation.time());
+    scenario.suggested_step = simulation.step_size();
+    return scenario;
+}
+
+std::filesystem::path utf8_path(const char* path) {
+    const std::string_view text(path);
+    // As UTF-8 on every system: a narrow string would be read in Windows' code page.
+    return {std::u8string(text.begin(), text.end())};
 }
 
 } // namespace stf::capi

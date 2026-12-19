@@ -6,6 +6,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <Eigen/Core>
@@ -15,7 +16,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
 
 import stf.core;
 import stf.dynamics;
@@ -192,6 +196,40 @@ TEST_CASE("a step that cannot be trusted is not taken", "[sim][simulation]") {
     simulation.set_step_size(3600.0);
     CHECK(simulation.step().converged);
     CHECK(simulation.time() == time_before + 3600.0);
+}
+
+TEST_CASE("a step that would end with numbers that are not finite is not taken", "[sim][simulation]") {
+    // Two spacecraft at the same place (the pull between them is 0/0), or a body so far out
+    // that the numbers overflow: the state is left as it was, not filled with NaN.
+    stf::Scenario scenario = earth_moon();
+    const bool same_place = GENERATE(true, false);
+    CAPTURE(same_place);
+    if (same_place) {
+        for (int i = 0; i < 2; ++i) {
+            stf::BodyInfo craft;
+            craft.key = "craft";
+            craft.kind = stf::BodyKind::spacecraft;
+            stf::add_body(scenario, craft, {.position = Vec3(4.0e7, 0.0, 0.0), .velocity = Vec3(0.0, 3.0e3, 0.0)});
+        }
+    } else {
+        // In one hour of steps the Moon would go past the largest number there is.
+        scenario.state.position.set(1, Vec3(1.7e308, 0.0, 0.0));
+        scenario.state.velocity.set(1, Vec3(1.0e308 / 3600.0, 0.0, 0.0));
+    }
+    Simulation simulation(std::move(scenario), {.step = 3600.0});
+    const stf::State before = simulation.state();
+    CHECK_FALSE(simulation.step().converged);
+    CHECK(same_state(simulation.state(), before));
+    CHECK(simulation.time() == 0.0);
+    CHECK(simulation.steps_taken() == 0);
+}
+
+TEST_CASE("a simulation needs a step of some seconds", "[sim][simulation]") {
+    stf::Scenario scenario = earth_moon();
+    scenario.suggested_step = 0.0; // and none is set either
+    CHECK_THROWS_AS(Simulation(scenario), std::invalid_argument);
+    CHECK_THROWS_AS(Simulation(scenario, {.step = std::numeric_limits<double>::infinity()}), std::invalid_argument);
+    CHECK_NOTHROW(Simulation(scenario, {.step = 60.0}));
 }
 
 TEST_CASE("the law of gravity can be changed while running", "[sim][simulation]") {

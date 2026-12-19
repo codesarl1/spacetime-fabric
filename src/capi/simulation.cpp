@@ -147,7 +147,7 @@ stf_simulation* stf_simulation_create_from_file(const char* path) {
         if (path == nullptr) {
             return fail<stf_simulation*>(nullptr, "no file was named (a null pointer)");
         }
-        auto scenario = stf::read_scenario_file(std::filesystem::path(path));
+        auto scenario = stf::read_scenario_file(utf8_path(path));
         if (!scenario) {
             return fail<stf_simulation*>(nullptr, scenario.error());
         }
@@ -175,7 +175,7 @@ int stf_simulation_save(const stf_simulation* simulation, const char* path) {
         if (path == nullptr) {
             return fail(0, "no file was named (a null pointer)");
         }
-        const auto written = stf::write_scenario_file(as_it_is(*held), std::filesystem::path(path));
+        const auto written = stf::write_scenario_file(as_it_is(*held), utf8_path(path));
         return written ? 1 : fail(0, written.error());
     });
 }
@@ -540,7 +540,8 @@ size_t stf_clocks(const stf_simulation* simulation, double* rates, double* lags,
                 rates[body] = body < rate.size() ? rate[body] : 0.0;
             }
             if (lags != nullptr) {
-                lags[body] = body < lag.size() ? lag[body] : 0.0;
+                const double before = body < simulation->lags_before.size() ? simulation->lags_before[body] : 0.0;
+                lags[body] = before + (body < lag.size() ? lag[body] : 0.0);
             }
         }
         return count;
@@ -614,6 +615,11 @@ int stf_add_body(stf_simulation* simulation, const stf_new_body* body, const dou
         }
         if (!finite(position) || !finite(velocity)) {
             return fail(-1, "a position and a velocity have to be three numbers each");
+        }
+        for (const float part : body->color) {
+            if (!(part >= 0.0F && part <= 1.0F)) {
+                return fail(-1, std::format("a colour is three numbers from 0 to 1; {} was given", part));
+            }
         }
         stf::BodyInfo info;
         info.key = body->key != nullptr && body->key[0] != '\0' ? body->key : "body";

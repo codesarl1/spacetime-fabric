@@ -23,7 +23,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,9 +40,10 @@ import stf.spacetime;
 // What the caller holds a pointer to.
 struct stf_simulation {
     std::unique_ptr<stf::Simulation> simulation;
-    std::vector<double> radii;     // of the bodies, as the field wants them
-    double before = 0.0;           // [s] that passed before the system was last changed
-    std::int64_t steps_before = 0; // and the steps taken until then
+    std::vector<double> radii;       // of the bodies, as the field wants them
+    double before = 0.0;             // [s] that passed before the system was last changed
+    std::int64_t steps_before = 0;   // and the steps taken until then
+    std::vector<double> lags_before; // [s] each body's clock had lost by then (none: nothing)
 };
 
 struct stf_shells {
@@ -94,8 +97,11 @@ void write(double* three, const Vec3& value);
 
 std::vector<double> radii_of(const stf::Scenario& scenario);
 
-// The scenario that goes on from where the simulation is.
+// The scenario that goes on from where the simulation is, with the step it is set to.
 stf::Scenario as_it_is(const stf::Simulation& simulation);
+
+// A file named in UTF-8, as the interface takes names.
+std::filesystem::path utf8_path(const char* path);
 
 // Changes the system as it is now and goes on from there, with everything else as it was
 // set. `edit` is given the scenario to change and says whether it could.
@@ -114,9 +120,22 @@ bool change(stf_simulation& held, Edit&& edit) {
                                             .history_capacity = old.history().capacity(),
                                             .history_stride = old.history_stride()};
     std::vector<double> radii = radii_of(scenario);
+    // Each clock goes on from what it had lost, found by its body's key (a body put in starts
+    // at nothing).
+    std::vector<double> lags(scenario.bodies.size(), 0.0);
+    const std::span<const double> lost = old.clock_lags();
+    for (std::size_t body = 0; body < lags.size(); ++body) {
+        for (std::size_t was = 0; was < old.body_count(); ++was) {
+            if (old.bodies()[was].key == scenario.bodies[body].key) {
+                lags[body] = lost[was] + (was < held.lags_before.size() ? held.lags_before[was] : 0.0);
+                break;
+            }
+        }
+    }
     auto next = std::make_unique<stf::Simulation>(std::move(scenario), options);
     held.before += old.time();
     held.steps_before += old.steps_taken();
+    held.lags_before = std::move(lags);
     held.radii = std::move(radii);
     held.simulation = std::move(next);
     return true;

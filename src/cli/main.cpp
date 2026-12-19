@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -66,7 +67,9 @@ constexpr std::string_view usage_text =
     "  --every <time>       How often to print; once at the start and once at the end unless\n"
     "                       given. The state is printed after the first step at or past each\n"
     "                       such instant (nothing is interpolated), and at the end\n"
-    "  --step <time>        The length of a step; the scenario's own unless given\n"
+    "  --step <time>        The length of a step; the scenario's own unless given. One too\n"
+    "                       long for the system is halved until it is short enough (said\n"
+    "                       on the error output)\n"
     "  --model <law>        relativity (the default) or newton\n"
     "  --effects <list>     What the motion takes into account beyond point masses: all\n"
     "                       (the default: those this build has), none, or names separated\n"
@@ -328,13 +331,20 @@ int run(const RunOptions& options) {
                  stf::format_duration(simulation.time()),
                  options.model == stf::GravityModel::relativistic ? "relativity's" : "Newton's",
                  acting_effects(simulation), stf::kernels::active().name, diagnostics.energy_error);
+    // A step too long for the system is halved by the engine (see Simulation::next_step_size):
+    // said, since the step asked for would otherwise seem to change nothing.
+    if (simulation.steps_taken() > 0 && simulation.last_step_size() != simulation.step_size()) {
+        std::println(stderr, "the steps were shortened: {} is too long for this system as it was (the last was {})",
+                     stf::format_duration(simulation.step_size()), stf::format_duration(simulation.last_step_size()));
+    }
     if (stopped) {
         if (const auto& impact = simulation.impact()) {
             std::println(stderr, "stopped: {} and {} have met, {} after the start",
                          simulation.bodies()[impact->first].name, simulation.bodies()[impact->second].name,
                          stf::format_duration(impact->time));
         } else {
-            std::println(stderr, "stopped: a step did not converge; it is too long for this system (see --step)");
+            std::println(stderr, "stopped: a step could not be taken; it is too long for this system (see --step), "
+                                 "or two bodies are at the same place");
         }
         return 3;
     }
@@ -434,9 +444,7 @@ std::expected<RunOptions, std::string> parse_run(std::span<const std::string_vie
     return options;
 }
 
-} // namespace
-
-int main(int argc, char** argv) {
+int run_command(int argc, char** argv) {
     std::vector<std::string_view> arguments;
     for (int i = 1; i < argc; ++i) {
         arguments.emplace_back(argv[i]);
@@ -485,4 +493,17 @@ int main(int argc, char** argv) {
         return run(*options);
     }
     return usage_error(std::format("unknown command '{}'", command));
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    // What cannot be done at all (no memory left for a system that large, say) ends the
+    // program with its reason, as a usage error does.
+    try {
+        return run_command(argc, argv);
+    } catch (const std::exception& error) {
+        std::println(stderr, "error: {}", error.what());
+        return 1;
+    }
 }

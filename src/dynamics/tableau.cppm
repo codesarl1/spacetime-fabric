@@ -30,9 +30,9 @@ struct ButcherTableau {
 
 /// The Gauss-Legendre collocation method with 2, 3 or 4 stages (order 4, 6 or 8).
 ///
-/// These methods are implicit, time-symmetric and symplectic: for orbital motion they show no
-/// secular drift of energy, and running a step backwards undoes it. Any other stage count is a
-/// precondition violation.
+/// These methods are implicit, time-symmetric and symplectic for forces that depend on the
+/// positions alone: for orbital motion they show no secular drift of energy, and running a step
+/// backwards undoes it. Any other stage count throws std::invalid_argument.
 [[nodiscard]] const ButcherTableau& gauss_legendre_tableau(int stages);
 
 } // namespace stf

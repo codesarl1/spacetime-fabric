@@ -15,6 +15,7 @@ module;
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 module stf.scenario;
@@ -153,11 +154,25 @@ void set_gm(Scenario& scenario, std::size_t body, double gm) {
     }
 }
 
+bool reserved_body_key(std::string_view key) noexcept {
+    return key == "barycentre" || key == "barycenter" || key == "every";
+}
+
 std::size_t add_body(Scenario& scenario, BodyInfo body, const RelativeState& relative,
                      std::optional<std::size_t> around) {
-    // A key of its own: the one given, or that with the first number that makes it differ.
+    // A key of its own: the one given as it reads back from text, or that with the first
+    // number that makes it differ.
+    for (char& character : body.key) {
+        if (character == '\n' || character == '\r' || character == '#') {
+            character = ' ';
+        }
+    }
+    const std::size_t first = body.key.find_first_not_of(" \t");
+    body.key = first == std::string::npos ? std::string()
+                                          : body.key.substr(first, body.key.find_last_not_of(" \t") - first + 1);
     const auto taken = [&](const std::string& key) {
-        return std::ranges::any_of(scenario.bodies, [&](const BodyInfo& other) { return other.key == key; });
+        return reserved_body_key(key) ||
+               std::ranges::any_of(scenario.bodies, [&](const BodyInfo& other) { return other.key == key; });
     };
     if (body.key.empty()) {
         body.key = "body";

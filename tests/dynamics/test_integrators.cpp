@@ -13,9 +13,13 @@
 #include <Eigen/Geometry>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
+#include <span>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "support.hpp"
 
@@ -206,4 +210,90 @@ TEST_CASE("a step depends only on the state it is given", "[dynamics][integrator
     CHECK(a.state.velocity.x == b.state.velocity.x);
     CHECK(a.state.velocity.y == b.state.velocity.y);
     CHECK(a.state.velocity.z == b.state.velocity.z);
+}
+
+namespace {
+
+// A push that changes with time and not with place: a(t) = cos(t) along x, in units where the
+// numbers are of order one. Its motion has a closed form,
+//   v(t) = v0 + sin t - sin t0,   x(t) = x0 + (v0 - sin t0)(t - t0) + cos t0 - cos t.
+class Swing final : public stf::ForceModel {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "swing"; }
+    void accelerations(std::span<const double>, const stf::State& state, stf::Vec3Array& out) override {
+        out.resize(state.size());
+        out.set(0, Vec3(std::cos(time()), 0.0, 0.0));
+    }
+};
+
+// The error in place after integrating the swing from t0 = 2 to 12 in `steps` steps.
+double swing_error(stf::Integrator& integrator, int steps) {
+    constexpr double start = 2.0;
+    constexpr double length = 10.0;
+    const double dt = length / steps;
+    Swing force;
+    const std::array gm = {0.0};
+    stf::State state;
+    state.add(Vec3(1.0, 0.0, 0.0), Vec3(0.5, 0.0, 0.0));
+    for (int i = 0; i < steps; ++i) {
+        const stf::StepResult result = integrator.step(force, gm, state, dt, start + i * dt);
+        REQUIRE(result.converged);
+    }
+    const double end = start + length;
+    const double exact = 1.0 + (0.5 - std::sin(start)) * length + std::cos(start) - std::cos(end);
+    return std::abs(state.position[0].x() - exact);
+}
+
+} // namespace
+
+TEST_CASE("integrators take a force that changes with time at their stages' own times", "[dynamics][integrators]") {
+    // Were a stage evaluated at the start of its step instead, the error would fall only as
+    // the first power of the step.
+    struct Case {
+        std::string name;
+        int order;
+        int steps;
+    };
+    const Case c = GENERATE(Case{"rk4", 4, 40}, Case{"gl4", 4, 20}, Case{"gl6", 6, 10}, Case{"gl8", 8, 5});
+    CAPTURE(c.name);
+    const auto make = [&]() -> std::unique_ptr<stf::Integrator> {
+        if (c.name == "rk4") {
+            return std::make_unique<stf::RungeKutta4>();
+        }
+        return std::make_unique<stf::GaussLegendre>(c.order / 2);
+    };
+    const auto coarse = make();
+    const auto fine = make();
+    const double coarse_error = swing_error(*coarse, c.steps);
+    const double fine_error = swing_error(*fine, 2 * c.steps);
+    const double observed_order = std::log2(coarse_error / fine_error);
+    INFO("errors " << coarse_error << " -> " << fine_error << ", observed order " << observed_order);
+    CHECK(observed_order > c.order - 0.5);
+    CHECK(observed_order < c.order + 0.8);
+}
+
+TEST_CASE("a Gauss-Legendre method has 2, 3 or 4 stages and iterates at least once", "[dynamics][integrators]") {
+    CHECK_THROWS_AS(stf::GaussLegendre(1), std::invalid_argument);
+    CHECK_THROWS_AS(stf::GaussLegendre(5), std::invalid_argument);
+    CHECK_THROWS_AS(stf::GaussLegendre(-2), std::invalid_argument);
+    CHECK_THROWS_AS(stf::GaussLegendre(4, 0), std::invalid_argument);
+    CHECK_THROWS_AS(stf::gauss_legendre_tableau(7), std::invalid_argument);
+    CHECK(stf::GaussLegendre(2).order() == 4);
+}
+
+TEST_CASE("a step that meets numbers that are not finite has not converged", "[dynamics][integrators]") {
+    stf::NewtonianGravity force = newtonian();
+    stf::GaussLegendre integrator(4);
+    // Two bodies at the same place: the pull between them has no value (0/0 even between two
+    // without mass).
+    const double gm = GENERATE(0.0, gm_sun);
+    CAPTURE(gm);
+    const std::array masses = {gm_sun, gm, gm};
+    stf::State state;
+    state.add(Vec3::Zero(), Vec3::Zero());
+    state.add(Vec3(1.0e11, 0.0, 0.0), Vec3(0.0, 3.0e4, 0.0));
+    state.add(Vec3(1.0e11, 0.0, 0.0), Vec3(0.0, 3.1e4, 0.0));
+    const stf::StepResult result = integrator.step(force, masses, state, 3600.0);
+    CHECK_FALSE(result.converged);
+    CHECK(result.iterations < 3); // given up at once, not after every iteration allowed
 }

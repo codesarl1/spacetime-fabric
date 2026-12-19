@@ -11,7 +11,8 @@
 module;
 
 #include <array>
-#include <cassert>
+#include <format>
+#include <stdexcept>
 
 module stf.dynamics;
 
@@ -62,14 +63,15 @@ constexpr ButcherTableau tableau4{.stages = 4, .order = 8, .c = c4, .b = b4, .a 
 } // namespace
 
 const ButcherTableau& gauss_legendre_tableau(int stages) {
-    assert(stages >= 2 && stages <= 4);
     switch (stages) {
     case 2:
         return tableau2;
     case 3:
         return tableau3;
-    default:
+    case 4:
         return tableau4;
+    default:
+        throw std::invalid_argument(std::format("Gauss-Legendre methods here have 2, 3 or 4 stages, not {}", stages));
     }
 }
 

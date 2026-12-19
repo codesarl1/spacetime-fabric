@@ -457,3 +457,79 @@ TEST_CASE("a simulation is written as text through the C interface and goes on f
     CHECK_FALSE(error().empty());
     std::filesystem::remove(file);
 }
+
+TEST_CASE("the clocks go on through changes to the system made through the C interface", "[capi][clocks]") {
+    const SimulationPtr simulation = create("earth-moon");
+    REQUIRE(stf_step(simulation.get(), 10, 1) == 10);
+    const auto lags = [&] {
+        std::vector<double> lag(stf_body_count(simulation.get()));
+        REQUIRE(stf_clocks(simulation.get(), nullptr, lag.data(), lag.size()) == lag.size());
+        return lag;
+    };
+    const std::vector<double> before = lags();
+    REQUIRE(before[0] > 0.0);
+
+    // A change that changes nothing changes no clock; neither does one that moves a body.
+    REQUIRE(stf_set_body_state(simulation.get(), 0, nullptr, nullptr) == 1);
+    CHECK(lags() == before);
+    REQUIRE(stf_step(simulation.get(), 10, 1) == 10);
+    const std::vector<double> later = lags();
+    CHECK(later[0] > before[0]);
+    CHECK(later[1] > before[1]);
+
+    // A body put in starts at nothing; one taken out takes its clock with it, and the others'
+    // keep theirs as their numbers change.
+    const stf_new_body probe = {.key = "probe",
+                                .name = "Probe",
+                                .gm = 0.0,
+                                .radius = 1.0,
+                                .kind = STF_BODY_SPACECRAFT,
+                                .color = {1.0F, 1.0F, 1.0F}};
+    const std::array place = {4.2e7, 0.0, 0.0};
+    const std::array motion = {0.0, 3.0e3, 0.0};
+    REQUIRE(stf_add_body(simulation.get(), &probe, place.data(), motion.data()) == 2);
+    const std::vector<double> three = lags();
+    CHECK(three[0] == later[0]);
+    CHECK(three[1] == later[1]);
+    CHECK(three[2] == 0.0);
+    REQUIRE(stf_remove_body(simulation.get(), 0) == 1);
+    const std::vector<double> two = lags();
+    REQUIRE(two.size() == 2);
+    CHECK(two[0] == later[1]); // the Moon, now first
+    CHECK(two[1] == 0.0);
+}
+
+TEST_CASE("a simulation's text through the C interface has the step it is set to", "[capi]") {
+    const SimulationPtr simulation = create("earth-moon");
+    REQUIRE(stf_set_step_size(simulation.get(), 600.0) == 1);
+    char* text = stf_simulation_scenario_text(simulation.get());
+    REQUIRE(text != nullptr);
+    CHECK_THAT(std::string(text), ContainsSubstring("\nstep = 600\n"));
+    const SimulationPtr again(stf_simulation_create_from_text(text));
+    stf_free(text);
+    REQUIRE(again != nullptr);
+    CHECK(stf_step_size(again.get()) == 600.0);
+}
+
+TEST_CASE("a body put in through the C interface has a colour that a scenario's text can hold", "[capi]") {
+    const SimulationPtr simulation = create("earth-moon");
+    const std::array place = {4.2e7, 0.0, 0.0};
+    const std::array motion = {0.0, 3.0e3, 0.0};
+    for (const float wrong : {2.0F, -0.1F, std::numeric_limits<float>::quiet_NaN()}) {
+        const stf_new_body body = {.key = "probe",
+                                   .name = "Probe",
+                                   .gm = 0.0,
+                                   .radius = 1.0,
+                                   .kind = STF_BODY_SPACECRAFT,
+                                   .color = {1.0F, wrong, 1.0F}};
+        CHECK(stf_add_body(simulation.get(), &body, place.data(), motion.data()) == -1);
+        CHECK_THAT(error(), ContainsSubstring("a colour is three numbers from 0 to 1"));
+    }
+    CHECK(stf_body_count(simulation.get()) == 2);
+    // So what is saved reads back.
+    char* text = stf_simulation_scenario_text(simulation.get());
+    REQUIRE(text != nullptr);
+    const SimulationPtr again(stf_simulation_create_from_text(text));
+    stf_free(text);
+    CHECK(again != nullptr);
+}

@@ -160,6 +160,11 @@ stf_cli_test(takes_times_in_every_unit
     LINES 7)
 # A year is the astronomers' Julian year of 365.25 days. A thousandth of it is 31557.6 s, which
 # four steps of 7887.5 s do not reach; a thousandth of 365 days is 31536 s, which they do.
+# A step longer than the system allows is halved until it is short enough, and that is said:
+# for the Earth and the Moon, anything from about 3.3 h up becomes 3 h.
+stf_cli_test(says_when_the_steps_were_shortened
+    ARGUMENTS "run|earth-moon|--for|1d|--step|12h"
+    ERRORS "^8 steps, 24 h simulated [^\n]*\nthe steps were shortened: 12 h is too long for this system as it was \\(the last was 3 h\\)\n$")
 stf_cli_test(counts_a_year_as_365_days_and_a_quarter
     ARGUMENTS "run|earth-moon|--for|0.001yr|--step|7887.5"
     OUTPUT "\n39437\\.5,[^\n]*\n39437\\.5,[^\n]*\n$"
@@ -179,7 +184,7 @@ stf_cli_test(says_when_a_step_is_too_long_to_take
     ARGUMENTS "run|earth-moon|--for|1e18|--step|1e30"
     STATUS 3
     OUTPUT "^${_header}0,2451545,earth,[^\n]*\n0,2451545,moon,[^\n]*\n$"
-    ERRORS "^0 steps, [^\n]*\nstopped: a step did not converge[;] it is too long for this system \\(see --step\\)\n$")
+    ERRORS "^0 steps, [^\n]*\nstopped: a step could not be taken[;] it is too long for this system \\(see --step\\), or two bodies are at the same place\n$")
 stf_cli_test(prints_the_start_alone_of_a_run_of_no_length
     ARGUMENTS "run|sun-earth-moon|--for|0"
     OUTPUT "^${_header}0,2451545,sun,[^\n]*\n0,2451545,earth,[^\n]*\n0,2451545,moon,[^\n]*\n$"
@@ -191,7 +196,7 @@ stf_cli_test(stops_where_two_bodies_meet
     ARGUMENTS "run|--file|${_rocks}|--for|1d"
     STATUS 3
     OUTPUT "^${_header}0,2451545,a,-5e\\+05,0,0,0,0,0\n0,2451545,b,5e\\+05,0,0,0,0,0\n23[0-9]\\.[0-9]+,2451545\\.002[0-9]+,a,-10000[0-9]\\.[0-9]+,0,0,63[0-9][0-9]\\.[0-9]+,0,0\n23[0-9]\\.[0-9]+,[^\n]*,b,10000[0-9]\\.[0-9]+,0,0,-63[0-9][0-9]\\.[0-9]+,0,0\n$"
-    ERRORS "simulated \\(relativity's law, [^\n]*\nstopped: A and B have met, 3\\.9[0-9] min after the start\n$")
+    ERRORS "simulated \\(relativity's law, [^\n]*\n(the steps were shortened: [^\n]*\n)?stopped: A and B have met, 3\\.9[0-9] min after the start\n$")
 stf_cli_test(runs_a_file_to_the_end_when_nothing_stops_it
     ARGUMENTS "run|--file|${_rocks}|--for|2min|--format|json"
     OUTPUT "^{\"time\":0,[^\n]*\n{\"time\":1[0-9][0-9][.0-9]*,\"julian_date\":[^\n]*\"key\":\"b\"[^\n]*\n$"

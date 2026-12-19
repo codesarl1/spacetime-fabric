@@ -429,3 +429,90 @@ TEST_CASE("a scenario's file is named after it in plain letters", "[scenario][fi
     CHECK(stf::scenario_file_stem("\xc3\x89toile") == "toile"); // letters beyond ASCII are left out
     CHECK(stf::scenario_file_ending == ".stf");
 }
+
+TEST_CASE("bodies at the same place, or keyed with a word for something else, are refused", "[scenario][file]") {
+    const auto error_of = [](const std::string& text) {
+        const auto result = stf::parse_scenario(text);
+        REQUIRE_FALSE(result.has_value());
+        return result.error();
+    };
+    // The pull between two bodies at the same place has no value, with mass or without.
+    CHECK(error_of(with(two_bodies, "position = 1.0e11 -2.5e10 3", "position = 0 0 0")) ==
+          "line 17: the body 'body-2' is at the same place as 'star'");
+    CHECK(error_of(with(with(two_bodies, "position = 1.0e11 -2.5e10 3", "position = 0 0 0"), "gm = 4.0e14",
+                        "gm = 0")) == "line 17: the body 'body-2' is at the same place as 'star'");
+    // Words that name the centre of mass, or all the bodies, wherever a body can be named.
+    CHECK(error_of(with(two_bodies, "key = star", "key = barycentre")) ==
+          "line 7: 'barycentre' names the centre of mass of all of them, so a body needs another key");
+    CHECK(error_of(with(two_bodies, "key = star", "key = barycenter")) ==
+          "line 7: 'barycenter' names the centre of mass of all of them, so a body needs another key");
+    CHECK(error_of(with(two_bodies, "key = star", "key = every")) ==
+          "line 7: 'every' names all the bodies, so a body needs another key");
+}
+
+TEST_CASE("a black hole given no radius is as large as its horizon", "[scenario][file]") {
+    const auto read =
+        stf::parse_scenario(with(without(two_bodies, "radius = 5.0e8\n"), "kind = star", "kind = black-hole"));
+    REQUIRE(read.has_value());
+    CHECK(read->bodies[0].radius == stf::horizon_radius(1.0e20));
+    CHECK(read->bodies[0].radius > 0.0);
+    // A radius given is kept.
+    const auto given = stf::parse_scenario(with(two_bodies, "kind = star", "kind = black-hole"));
+    REQUIRE(given.has_value());
+    CHECK(given->bodies[0].radius == 5.0e8);
+}
+
+TEST_CASE("a byte-order mark at the start is no part of a scenario's text", "[scenario][file]") {
+    const auto read = stf::parse_scenario("\xEF\xBB\xBF" + std::string(two_bodies));
+    REQUIRE(read.has_value());
+    CHECK(read->key == "toy");
+}
+
+TEST_CASE("a step is suggested even for bodies at the same place", "[scenario][file]") {
+    // Not zero, which would never get anywhere: the simulation refuses the first step instead.
+    const std::array gm = {1.0e20, 1.0e20};
+    stf::State state;
+    state.add(Vec3(1.0, 2.0, 3.0), Vec3::Zero());
+    state.add(Vec3(1.0, 2.0, 3.0), Vec3::Zero());
+    CHECK(stf::suggest_step(gm, state) > 0.0);
+    state.position.set(1, Vec3(1.0 + 1e-200, 2.0, 3.0)); // r^3 is below the smallest number
+    CHECK(stf::suggest_step(gm, state) > 0.0);
+}
+
+TEST_CASE("the keys of bodies put in read back from the scenario's text as they are", "[scenario][file]") {
+    Scenario scenario = *stf::make_scenario("earth-moon");
+    const auto add = [&](std::string key, double x) {
+        stf::BodyInfo body;
+        body.key = std::move(key);
+        body.kind = stf::BodyKind::spacecraft;
+        return scenario.bodies[stf::add_body(scenario, body, {.position = Vec3(x, 0.0, 0.0), .velocity = Vec3::Zero()})]
+            .key;
+    };
+    CHECK(add("moon#2", 1.0e9) == "moon 2"); // '#' would start a comment
+    CHECK(add("moon 2", 2.0e9) == "moon 2-2");
+    CHECK(add("  probe\n", 3.0e9) == "probe");
+    CHECK(add("###", 4.0e9) == "body");
+    CHECK(add("every", 5.0e9) == "every-2"); // the words for all the bodies and for their centre
+    CHECK(add("barycentre", 6.0e9) == "barycentre-2");
+    const auto read = stf::parse_scenario(stf::format_scenario(scenario));
+    REQUIRE(read.has_value());
+    REQUIRE(read->bodies.size() == scenario.bodies.size());
+    for (std::size_t i = 0; i < scenario.bodies.size(); ++i) {
+        CHECK(read->bodies[i].key == scenario.bodies[i].key);
+    }
+}
+
+TEST_CASE("only an ordinary file of a scenario's size is read", "[scenario][file][disk]") {
+    const Scratch scratch("scenario-limits");
+    // A directory (as a pipe or a device would be): not read at all, so nothing can wait on it.
+    const auto directory = stf::read_scenario_file(scratch.directory);
+    REQUIRE_FALSE(directory.has_value());
+    CHECK_THAT(directory.error(), ContainsSubstring("is not a file that can be read as a scenario"));
+    // A file larger than any scenario: refused before it is read (it is sparse, and costs no disk).
+    const std::filesystem::path huge = scratch.directory / "huge.stf";
+    std::ofstream(huge).put('#');
+    std::filesystem::resize_file(huge, stf::scenario_file_limit + 1);
+    const auto large = stf::read_scenario_file(huge);
+    REQUIRE_FALSE(large.has_value());
+    CHECK_THAT(large.error(), ContainsSubstring("a scenario file is at most 16 MB"));
+}

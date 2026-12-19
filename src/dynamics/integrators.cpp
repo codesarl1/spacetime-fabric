@@ -14,6 +14,7 @@ module;
 #include <format>
 #include <limits>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -116,7 +117,9 @@ GaussLegendre::GaussLegendre(int stages, int max_iterations)
     : tableau_(&gauss_legendre_tableau(stages)), max_iterations_(max_iterations),
       name_(std::format("Gauss-Legendre {} (order {})", stages, 2 * stages)), z_(static_cast<std::size_t>(stages)),
       f_(static_cast<std::size_t>(stages)) {
-    assert(max_iterations > 0);
+    if (max_iterations < 1) {
+        throw std::invalid_argument("an implicit step needs at least one iteration");
+    }
 }
 
 void GaussLegendre::reset() noexcept {
@@ -164,6 +167,7 @@ StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, St
         }
 
         double change = 0.0;
+        bool finite = true;
         for (std::size_t i = 0; i < stages; ++i) {
             for (std::size_t k = 0; k < m; ++k) {
                 double sum = 0.0;
@@ -172,12 +176,16 @@ StepResult GaussLegendre::step(ForceModel& force, std::span<const double> gm, St
                 }
                 const double updated = dt * sum;
                 const double scale = k < 3 * n ? position_scale : velocity_scale;
+                finite = finite && std::isfinite(updated);
                 change = std::max(change, std::abs(updated - z_[i][k]) / scale);
                 z_[i][k] = updated;
             }
         }
 
         ++result.iterations;
+        if (!finite) {
+            break; // bodies at the same place, or numbers too large: no iteration will help
+        }
         result.converged = change == 0.0 || (change >= previous_change && change < rounding_level);
         previous_change = change;
     }

@@ -14,9 +14,11 @@ module;
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -37,6 +39,16 @@ constexpr int most_halvings = 40;
 // count as having met: they are then within a few thousandths of a step's travel of touching.
 constexpr int halvings_to_touch = 12;
 
+// Whether every position and velocity is a finite number.
+bool finite(const State& state) {
+    for (std::size_t i = 0; i < state.size(); ++i) {
+        if (!state.position[i].allFinite() || !state.velocity[i].allFinite()) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The effects of a set that this build has: one it lacks cannot be on.
 Effects usable(Effects effects) {
     for (const EffectInfo& info : effect_catalogue()) {
@@ -56,7 +68,9 @@ Simulation::Simulation(Scenario scenario, SimulationOptions options)
       relativistic_(options.ppn), gravity_(relativistic_), effects_(usable(options.effects)), integrator_(4),
       clock_rate_(scenario_.gm.size()), clock_rate_scratch_(scenario_.gm.size()), clock_lag_(scenario_.gm.size()),
       history_(scenario_.gm.size(), options.history_capacity), history_stride_(std::max(options.history_stride, 1)) {
-    assert(step_ > 0.0);
+    if (!(step_ > 0.0) || !std::isfinite(step_)) {
+        throw std::invalid_argument(std::format("the step is a number of seconds above zero, not {}", step_));
+    }
     make_perturbations();
     reset();
 }
@@ -265,6 +279,9 @@ StepResult Simulation::step(int direction) {
     for (int halvings = 0;; ++halvings) {
         dt = direction < 0 ? -length : length;
         last_step_ = integrator_.step(force(), scenario_.gm, state_, dt, previous_time_);
+        if (last_step_.converged && !finite(state_)) {
+            last_step_.converged = false; // numbers too large to compute with
+        }
         if (!last_step_.converged) {
             state_ = previous_state_;
             integrator_.reset();

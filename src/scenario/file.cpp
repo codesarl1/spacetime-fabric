@@ -198,6 +198,10 @@ namespace {
 
 // The scenario a text describes, with the key `unnamed` if the text gives it none.
 std::expected<Scenario, std::string> parse(std::string_view text, std::string_view unnamed) {
+    // A byte-order mark, which some editors put at the start of a file of UTF-8, is no text.
+    if (text.starts_with("\xEF\xBB\xBF")) {
+        text.remove_prefix(3);
+    }
     Scenario scenario;
     scenario.suggested_step = 0.0;
     bool in_body = false;
@@ -229,9 +233,20 @@ std::expected<Scenario, std::string> parse(std::string_view text, std::string_vi
         if (body.name.empty()) {
             body.name = body.key;
         }
+        if (reserved_body_key(body.key)) {
+            return std::format("line {}: '{}' names {}, so a body needs another key", body_line, body.key,
+                               body.key == "every" ? "all the bodies" : "the centre of mass of all of them");
+        }
+        if (body.kind == BodyKind::black_hole && body.radius == 0.0) {
+            body.radius = horizon_radius(body.gm); // a black hole's size is its horizon
+        }
         for (std::size_t other = 0; other + 1 < scenario.bodies.size(); ++other) {
             if (scenario.bodies[other].key == body.key) {
                 return std::format("line {}: there are two bodies with the key '{}'", body_line, body.key);
+            }
+            if (scenario.state.position[other] == position) {
+                return std::format("line {}: the body '{}' is at the same place as '{}'", body_line, body.key,
+                                   scenario.bodies[other].key);
             }
         }
         scenario.gm.push_back(body.gm);
@@ -402,6 +417,19 @@ std::expected<Scenario, std::string> parse_scenario(std::string_view text) {
 }
 
 std::expected<Scenario, std::string> read_scenario_file(const std::filesystem::path& file) {
+    // Not a pipe or a device, which could keep the reader waiting or fill the memory.
+    std::error_code error;
+    const std::filesystem::file_status status = std::filesystem::status(file, error);
+    if (!std::filesystem::exists(status)) {
+        return std::unexpected(std::format("cannot read the scenario file '{}'", file.string()));
+    }
+    if (!std::filesystem::is_regular_file(status)) {
+        return std::unexpected(std::format("'{}' is not a file that can be read as a scenario", file.string()));
+    }
+    if (const std::uintmax_t size = std::filesystem::file_size(file, error); !error && size > scenario_file_limit) {
+        return std::unexpected(std::format("'{}' is {} MB; a scenario file is at most {} MB", file.string(),
+                                           size >> 20U, scenario_file_limit >> 20U));
+    }
     std::ifstream in(file, std::ios::binary);
     if (!in) {
         return std::unexpected(std::format("cannot read the scenario file '{}'", file.string()));

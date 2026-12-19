@@ -108,7 +108,7 @@ typedef struct stf_simulation stf_simulation;
 /* A simulation of a built-in scenario, at its start. Null if there is no such scenario. */
 STF_API stf_simulation* stf_simulation_create(const char* scenario_key);
 /* A simulation of a scenario written as text, in the format of the program's scenario files
- * (see the README: "Scenarios of your own"). Null if the text is not one, with the line and
+ * (see docs/USER_GUIDE.md: "Scenarios of your own"). Null if the text is not one, with the line and
  * the reason in stf_last_error(). */
 STF_API stf_simulation* stf_simulation_create_from_text(const char* scenario_text);
 /* The same, read from a file. */
@@ -165,8 +165,11 @@ STF_API int stf_state_between_steps(const stf_simulation* simulation, double tim
 /* --- Moving on ---------------------------------------------------------------------------- */
 
 /* The length of a step [s]. Steps never follow the display: a picture is made of the state
- * after a whole number of them. While two bodies pass close to each other the engine takes
- * shorter ones of its own accord (stf_time() tells by how much time went on). */
+ * after a whole number of them. A step too long for the system, more than a 32nd of the time
+ * in which the quickest pair of bodies changes its motion (falling together, or crossing its
+ * own distance), is halved by the engine of its own accord, as often as it takes: always for
+ * a step set too long, and for a while when two bodies pass close to each other (stf_time()
+ * tells how much time went on). */
 STF_API double stf_step_size(const stf_simulation* simulation);
 STF_API int stf_set_step_size(stf_simulation* simulation, double seconds); /* more than zero */
 
@@ -176,7 +179,7 @@ STF_API int stf_set_step_size(stf_simulation* simulation, double seconds); /* mo
  * (then stf_last_error() says so). The state is that after the last step taken. */
 STF_API int64_t stf_step(stf_simulation* simulation, int64_t count, int direction);
 
-/* Steps taken since the start, backwards ones counted off. */
+/* Steps taken since the start, forwards and backwards alike. */
 STF_API int64_t stf_steps_taken(const stf_simulation* simulation);
 
 /* Whether the simulation has stopped because two bodies touch (what a collision does is not
@@ -233,7 +236,8 @@ typedef struct stf_conserved {
 STF_API int stf_conserved_now(const stf_simulation* simulation, stf_conserved* out);
 
 /* For each body, the fraction by which its own clock runs slow against coordinate time now,
- * (v^2/2 + the others' GM/r) / c^2, and the time [s] it has lost that way since the start.
+ * (v^2/2 + the others' GM/r) / c^2, and the time [s] it has lost that way since the start
+ * (through changes to the system too: a body put in starts at nothing).
  * Either array may be null. Returns the number of bodies, as stf_state() does. */
 STF_API size_t stf_clocks(const stf_simulation* simulation, double* rates, double* lags, size_t capacity);
 
@@ -249,7 +253,8 @@ STF_API int stf_set_body_state(stf_simulation* simulation, size_t body, const do
 STF_API int stf_set_body_gm(stf_simulation* simulation, size_t body, double gm);
 
 typedef struct stf_new_body {
-    const char* key; /* made to differ from the others' if it does not */
+    const char* key; /* made to differ from the others' and from "barycentre", "barycenter" and
+                        "every", and to read back from text: on one line, without '#' */
     const char* name;
     double gm;      /* [m^3/s^2]; 0 for a spacecraft or any other test particle */
     double radius;  /* [m]; for a black hole, 0 means its horizon's */
@@ -295,7 +300,7 @@ STF_API int stf_lattice_displacement(const stf_simulation* simulation, const dou
 
 /* What one who falls with a body does not notice of the others: the value of their field
  * where the body is and how it changes from there, evenly. Taken off the field
- * (stf_shells() does, given this) what is left is the body's own field and the others'
+ * (stf_shells_find() does, given this) what is left is the body's own field and the others'
  * tide. */
 typedef struct stf_trend {
     double about[3];    /* [m] */

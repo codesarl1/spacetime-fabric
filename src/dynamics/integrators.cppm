@@ -68,15 +68,19 @@ private:
 
 /// Implicit Gauss-Legendre Runge-Kutta method with 2, 3 or 4 stages (order 4, 6 or 8).
 ///
-/// The default, 4 stages, is the project's production integrator. It is time-symmetric and
-/// symplectic, and it handles forces that depend on velocity, as the post-Newtonian ones do.
+/// The default, 4 stages, is the project's production integrator. It is time-symmetric, and
+/// symplectic for forces that depend on the positions alone; it handles forces that depend on
+/// velocity too, as the post-Newtonian ones do (for those it is not strictly symplectic in
+/// positions and velocities, and shows no secular drift all the same).
 /// The stage equations are solved by fixed-point iteration down to rounding level, and the
 /// state is updated with compensated summation, following Hairer, Lubich & Wanner, "Geometric
 /// Numerical Integration" (2nd ed.), section VIII.6, so that rounding errors behave like a
 /// random walk instead of accumulating as a drift.
 ///
 /// A step is a pure function of the state, the carried rounding errors and dt: results do not
-/// depend on how earlier steps went.
+/// depend on how earlier steps went. A step whose numbers stop being finite (bodies at the
+/// same place, numbers too large) has not converged. Other stage counts than 2, 3 and 4, or
+/// fewer than one iteration, throw std::invalid_argument.
 class GaussLegendre final : public Integrator {
 public:
     explicit GaussLegendre(int stages = 4, int max_iterations = 60);

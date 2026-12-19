@@ -311,6 +311,9 @@ double suggest_step(std::span<const double> gm, const State& state) {
     }
 
     const double wanted = shortest_period / steps_per_orbit;
+    if (!(wanted > 0.0)) {
+        return round_steps.back(); // two bodies at the same place, or nearly: none would do
+    }
     if (wanted >= 2.0 * constants::day) {
         // Stars that take decades to go round each other: 1, 2 or 5 times a power of ten days.
         const double days = wanted / constants::day;

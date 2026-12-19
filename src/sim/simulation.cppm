@@ -141,8 +141,10 @@ public:
     /// Advances by one step; `direction` is +1 (forwards) or -1 (backwards in time).
     ///
     /// If the integrator reports that it did not converge (the step is far too long for the
-    /// system), the step is undone: state and time are left as they were, and the result says
-    /// so. The simulation never continues from a state it cannot vouch for. Nor does it try a
+    /// system), or the step ends with numbers that are not finite (two bodies at the same
+    /// place, numbers too large to compute with), the step is undone: state and time are left
+    /// as they were, and the result says so. The simulation never continues from a state it
+    /// cannot vouch for. Nor does it try a
     /// step that is too long even when shortened as far as next_step_size() goes: over one
     /// that long the iteration can settle on bodies that have flown apart, which is no
     /// solution of anything. The result says "not converged" then too.
