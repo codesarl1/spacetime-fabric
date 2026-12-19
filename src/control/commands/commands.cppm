@@ -91,6 +91,12 @@ Json view_of(const view::Session& session);
 void may_write(const std::filesystem::path& file, std::string_view ending, std::string_view what,
                const Json& arguments);
 
+// The file an argument names, read as UTF-8 on every system. Refused if the name has a
+// control character in it: a NUL would end the name where the system reads it, after the
+// check of its ending ("x.sh\u0000.stf" would be written as x.sh), and a line break is in
+// no name a person means.
+std::filesystem::path file_argument(const Json& arguments, std::string_view key = "file");
+
 // --- Words for the choices ---------------------------------------------------------------------
 
 template <typename Choice>

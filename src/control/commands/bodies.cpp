@@ -127,9 +127,11 @@ Json body_add(Host& host, const Json& arguments) {
     }
     if (const auto key = arguments.find("key"); key != arguments.end()) {
         one_line(key->get<std::string_view>(), "the key");
-        // Those words name the centre of mass wherever a body can be named.
-        if (key->get<std::string_view>() == "barycentre" || key->get<std::string_view>() == "barycenter") {
-            refuse("\"barycentre\" names the centre of mass of all the bodies: a body needs another key");
+        // Those words name the centre of mass, or all the bodies, wherever a body can be named.
+        if (reserved_body_key(key->get<std::string_view>())) {
+            refuse(std::format("\"{}\" names {}: a body needs another key", key->get<std::string_view>(),
+                               key->get<std::string_view>() == "every" ? "all the bodies"
+                                                                       : "the centre of mass of all the bodies"));
         }
     }
     if (const auto like = arguments.find("like"); like != arguments.end()) {

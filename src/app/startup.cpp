@@ -306,7 +306,7 @@ std::expected<stf::view::Session, std::string> make_session(const Options& optio
 
     if (!options.focus.empty()) {
         const int body = stf::view::find_body_index(session.simulation().scenario(), options.focus);
-        if (body == stf::view::barycenter && options.focus != "barycenter") {
+        if (body == stf::view::barycenter && options.focus != "barycenter" && options.focus != "barycentre") {
             return std::unexpected(
                 std::format("scenario '{}' has no body '{}'", session.simulation().scenario().key, options.focus));
         }
@@ -333,7 +333,7 @@ std::expected<stf::view::Session, std::string> make_session(const Options& optio
         for (std::size_t i = 1; i < options.trail_color.size(); ++i) {
             const std::string& key = options.trail_color[i];
             const int body = stf::view::find_body_index(session.simulation().scenario(), key);
-            if (body == stf::view::barycenter && !(i == 1 && key == "barycentre")) {
+            if (body == stf::view::barycenter && !(i == 1 && (key == "barycentre" || key == "barycenter"))) {
                 return std::unexpected(
                     std::format("scenario '{}' has no body '{}'", session.simulation().scenario().key, key));
             }

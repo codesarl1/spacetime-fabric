@@ -205,6 +205,19 @@ TEST_CASE("the system is written out by command and comes back from what was wri
                                               (scratch.path / name).string()));
         CHECK_FALSE(std::filesystem::exists(scratch.path / name));
     }
+    // Nor to a name that the system would end early: "x.sh<NUL>.stf" would be written as x.sh.
+    for (const std::string_view tail : {std::string_view("evil.sh\0.stf", 12), std::string_view("two\nlines.stf")}) {
+        const std::string name = (scratch.path / std::string(tail)).string();
+        const Failure control = driven.fails("scenario_save", {{"file", name}});
+        CHECK(control.kind == Failure::Kind::refused);
+        CHECK_THAT(control.message, ContainsSubstring("a file's name has no control characters in it"));
+        CHECK(driven.fails("scenario_load", {{"file", name}}).kind == Failure::Kind::refused);
+    }
+    CHECK_FALSE(std::filesystem::exists(scratch.path / "evil.sh"));
+    // And only an ordinary file is read: a directory (as a pipe would be) is not.
+    const Failure not_a_file = driven.fails("scenario_load", {{"file", scratch.path.string()}});
+    CHECK(not_a_file.kind == Failure::Kind::refused);
+    CHECK_THAT(not_a_file.message, ContainsSubstring("is not a file that can be read as a scenario"));
     driven.call("simulation_step", {{"steps", 2}});
     const Failure over = driven.fails("scenario_save", {{"file", file.string()}});
     CHECK(over.kind == Failure::Kind::refused);

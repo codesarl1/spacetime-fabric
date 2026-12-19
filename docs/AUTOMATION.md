@@ -116,7 +116,7 @@ Two things are different from `stf serve`:
 
 | | |
 |---|---|
-| `picture_save` | the picture as a PNG file: the scene alone at any size, or with `"of": "window"` the window as it is on the screen, panels and all |
+| `picture_save` | the picture as a PNG file: the scene alone at any size up to 8192 pixels a side, or with `"of": "window"` the window as it is on the screen, panels and all |
 | `panel_list`, `panel_show`, `panel_hide` | the panels by name; one opened and brought to the front; one closed |
 | `preferences_get`, `preferences_set` | which rendering library, graphics interface, shader arithmetic, pacing, inner loops and typeface are in use, what there is to choose from, and another choice, taken up between two frames |
 | `quit` | ends the program |
@@ -155,15 +155,15 @@ The model then sees each command of section 5 as a tool, with its description an
 schema of what it takes, and the sentence of instructions the server gives at the start
 (SI units, how bodies are named, where to begin).
 
-Both kinds of MCP are spoken: the one with a handshake (`initialize`, revisions 2025-03-26
-to 2025-11-25), which is what clients speak today, and the one without (revision
+Both kinds of MCP are spoken: the one with a handshake (`initialize`, revisions 2025-06-18
+and 2025-11-25), which is what clients speak today, and the one without (revision
 2026-07-28: `server/discover`, and every request saying in its `_meta` which revision it
 is in). Which kind a request is in is read from the request itself, so a client need not
 be told and the server need not be configured.
 
 ## 5. The commands
 
-There are 32: 25 that `stf serve` has, and 7 more in the program with the window. Either
+There are 33: 26 that `stf serve` has, and 7 more in the program with the window. Either
 program lists its own, with the full description and schema of each:
 `{"jsonrpc":"2.0","id":1,"method":"commands"}`, or `tools/list` in MCP. A test holds this
 document to that list.
@@ -228,7 +228,7 @@ document to that list.
 
 | Command | Takes (`?`: may be left out) | What it does |
 |---|---|---|
-| `picture_save` | `file`, `replace`?, `of`?, `width`?, `height`? | Draws the picture as it is now and writes it to a PNG file (its name has to end in .png): the scene alone, at any size, or the window as it is on the screen, panels and all. |
+| `picture_save` | `file`, `replace`?, `of`?, `width`?, `height`? | Draws the picture as it is now and writes it to a PNG file (its name has to end in .png): the scene alone, at any size up to 8192 pixels a side, or the window as it is on the screen, panels and all. A file that is there already is left alone unless replace is true. |
 | `panel_list` | nothing | The panels of the interface by their names, and whether each is open (it may be a tab behind another). (reads only) |
 | `panel_show` | `panel` | Opens one of the panels of the interface, by its name, and brings its tab to the front. |
 | `panel_hide` | `panel` | Closes one of the panels of the interface, by its name, as its close button does; panel_show opens it again. |
@@ -316,7 +316,7 @@ first used.
 `Host` is what the commands act on, and what only the program around the session can do
 for them (save a picture, show a panel, keep a guide, change how it runs, quit). A command
 that needs something the host cannot do is not offered: `stf serve` has no window, so it
-lists 25 commands, and `picture_save`, the panels, the preferences and `quit` are not among
+lists 26 commands, and `picture_save`, the panels, the preferences and `quit` are not among
 them.
 
 A program with a thread of its own to keep (one that draws) does not wait for lines.
@@ -337,7 +337,11 @@ wrote for it, so the commands are held to what they are for:
 - **It writes two kinds of file and no other.** `scenario_save` writes only to a name
   ending in `.stf`, and `picture_save` only to one ending in `.png`. What a scenario is
   called and described as is the caller's own text; a file that could hold any text under
-  any name could be a script. Nothing runs a `.stf` or a `.png`.
+  any name could be a script. Nothing runs a `.stf` or a `.png`. A file's name with a
+  control character in it is refused, for reading too: a NUL would end the name where the
+  system reads it, after its ending has been checked.
+- **It reads only files.** `scenario_load` reads an ordinary file of at most 16 MB, not a
+  pipe or a device that could keep it waiting or fill the memory.
 - **It writes over nothing unasked.** A file that is there is left alone unless the call
   says `"replace": true`; `scenario_keep` likewise for a name already kept.
 - **A key is not a path.** `scenario_load` by key looks among the built-in scenarios and

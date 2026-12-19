@@ -328,7 +328,7 @@ spacetime_fabric --serve --paused     # the same with the window: a program driv
 
 The program with the window has the commands that take one as well: the picture or the
 whole window saved as a PNG file, the panels, the guide, and what the Preferences panel
-chooses. [docs/AUTOMATION.md](docs/AUTOMATION.md) lists the 32 commands, and says what the
+chooses. [docs/AUTOMATION.md](docs/AUTOMATION.md) lists the 33 commands, and says what the
 server will not do: it writes scenario and picture files and no others, over nothing
 unasked, and it listens nowhere.
 

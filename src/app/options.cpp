@@ -60,7 +60,7 @@ constexpr std::string_view usage_text =
     "                     instead of the one for this user\n"
     "  --time-warp <x>    Simulated seconds per real second (negative: backwards)\n"
     "  --paused           Start paused\n"
-    "  --focus <body>     Follow this body, e.g. earth\n"
+    "  --focus <body>     Follow this body, e.g. earth, or the barycentre\n"
     "  --body-scale <x>   Draw bodies x times their true size\n"
     "  --zoom <x>         Start x times closer than the view of everything (below 1: farther)\n"
     "  --pitch <deg>      Start looking from this many degrees above the plane (-90 to 90)\n"

@@ -348,8 +348,8 @@ std::vector<Command> make_table() {
               "slowing on each shell), the colour scale of the trails when they are coloured by a quantity, and "
               "where each body is in the picture [pixels].",
               R"({"type":"object","properties":{
-                   "width":{"type":"integer","minimum":16,"maximum":16384,"description":"[pixels]; the window's unless given"},
-                   "height":{"type":"integer","minimum":16,"maximum":16384}},
+                   "width":{"type":"integer","minimum":16,"maximum":8192,"description":"[pixels]; the window's unless given; 8192 at most, the largest picture every GPU can draw"},
+                   "height":{"type":"integer","minimum":16,"maximum":8192}},
                    "additionalProperties":false})",
               reads, picture_describe),
         // --- the guide ---
@@ -379,14 +379,14 @@ std::vector<Command> make_table() {
         entry("picture_save",
               "Save the picture as a PNG file",
               "Draws the picture as it is now and writes it to a PNG file (its name has to end in .png): the scene "
-              "alone, at any size, or the window as it is on the screen, panels and all. A file that is there already "
+              "alone, at any size up to 8192 pixels a side, or the window as it is on the screen, panels and all. A file that is there already "
               "is left alone unless replace is true.",
               R"({"type":"object","properties":{
                    "file":{"type":"string","description":"The path of the file to write, ending in .png"},
                    "replace":{"type":"boolean","description":"Write over a file of that name; false unless given"},
                    "of":{"type":"string","enum":["scene","window"],"description":"scene: the picture alone (unless given); window: the whole window, at the size it has"},
-                   "width":{"type":"integer","minimum":16,"maximum":16384,"description":"[pixels], of the scene; as it is shown unless given"},
-                   "height":{"type":"integer","minimum":16,"maximum":16384}},
+                   "width":{"type":"integer","minimum":16,"maximum":8192,"description":"[pixels], of the scene; as it is shown unless given; 8192 at most, the largest picture every GPU can draw"},
+                   "height":{"type":"integer","minimum":16,"maximum":8192}},
                    "required":["file"],"additionalProperties":false})",
               changes | writes | display, picture_save),
         entry("panel_list",

@@ -42,8 +42,9 @@ namespace {
 using detail::Json;
 
 // The revisions spoken, the newest first. The first is the one without a handshake; the
-// others differ in nothing that is used here.
-constexpr std::array<std::string_view, 4> revisions = {"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"};
+// others differ in nothing that is used here. (2025-03-26 is not among them: it has servers
+// take lists of messages, which this one does not.)
+constexpr std::array<std::string_view, 3> revisions = {"2026-07-28", "2025-11-25", "2025-06-18"};
 constexpr std::string_view without_handshake = revisions[0];
 constexpr std::string_view newest_with_handshake = revisions[1];
 

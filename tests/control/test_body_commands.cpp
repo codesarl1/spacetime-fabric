@@ -266,6 +266,14 @@ TEST_CASE("bodies are put in and taken out by command", "[control][commands]") {
                 "names the centre of mass of all the bodies");
     }
     refused(
+        {{"name", "All"}, {"key", "every"}, {"gm", 1.0}, {"position", {0.0, 0.0, 0.0}}, {"velocity", {0.0, 0.0, 0.0}}},
+        "\"every\" names all the bodies");
+    // A key made from a name is never one of those words either.
+    const Json every = driven.call(
+        "body_add", {{"name", "Every"}, {"gm", 1.0}, {"position", {2.0e9, 0.0, 0.0}}, {"velocity", {0.0, 0.0, 0.0}}});
+    CHECK(every.at("added") == "every-2");
+    driven.call("body_remove", {{"body", "every-2"}});
+    refused(
         {{"name", "Odd"}, {"gm", 1.0}, {"position", {0.0, 0.0, 0.0}}, {"velocity", {0.0, 0.0, 0.0}}, {"bearing", 1.0}},
         "'bearing' goes with 'like'");
     CHECK(driven.fails("body_add", {{"name", "Odd"}, {"kind", "comet"}}).kind == Failure::Kind::bad_arguments);

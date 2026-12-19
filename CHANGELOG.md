@@ -70,7 +70,7 @@ The first public version.
   angles from microarcseconds to degrees; energies and momenta with the SI prefixes.
 - **The engine as a library:** C++ modules (`stf.engine`), a C interface (`stf.h`, static and
   shared), the command-line program `stf`, and an installed CMake package.
-- **Automation:** 32 commands as JSON-RPC 2.0 and as MCP tools, through `stf serve` and
+- **Automation:** 33 commands as JSON-RPC 2.0 and as MCP tools, through `stf serve` and
   `spacetime_fabric --serve`.
 - **Credits in every program:** `spacetime_fabric --credits`, `stf credits` and *Help → About*
   show who made the program, the scientific references, the licence of every open-source

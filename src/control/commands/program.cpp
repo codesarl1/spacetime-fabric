@@ -202,7 +202,7 @@ Json preferences_set(Host& host, const Json& arguments) {
 }
 
 Json picture_save(Host& host, const Json& arguments) {
-    const std::filesystem::path file(arguments["file"].get<std::string>());
+    const std::filesystem::path file = file_argument(arguments);
     may_write(file, ".png", "a picture", arguments);
     if (arguments.value("of", std::string("scene")) == "window") {
         if (!host.save_window) {

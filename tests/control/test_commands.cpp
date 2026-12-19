@@ -165,7 +165,7 @@ TEST_CASE("what needs a display is offered only by a program that has one", "[co
     shown.host.height = 360;
     shown.host.save_picture = [&](const std::filesystem::path& file, std::uint32_t width,
                                   std::uint32_t height) -> std::expected<void, std::string> {
-        if (width > 8192) {
+        if (width > 4096) {
             return std::unexpected("that is wider than this GPU draws");
         }
         saved = file;
@@ -182,9 +182,12 @@ TEST_CASE("what needs a display is offered only by a program that has one", "[co
     CHECK(saved_width == 1920);
     CHECK(saved_height == 1080);
     // What the host cannot do is the host's to say.
-    const Failure too_wide = shown.fails("picture_save", {{"file", "wide.png"}, {"width", 16384}});
+    const Failure too_wide = shown.fails("picture_save", {{"file", "wide.png"}, {"width", 8192}});
     CHECK(too_wide.kind == Failure::Kind::refused);
     CHECK(too_wide.message == "that is wider than this GPU draws");
+    // What no GPU is sure to draw is not asked of the host at all: the renderers draw a picture
+    // 8192 pixels a side at most, and a larger one would come out squeezed.
+    CHECK(shown.fails("picture_save", {{"file", "wider.png"}, {"width", 8193}}).kind == Failure::Kind::bad_arguments);
     // A picture is only ever written to a PNG file, and over a file that is there only when
     // told to: the host is not even asked otherwise.
     const Scratch scratch("picture");

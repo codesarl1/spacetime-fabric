@@ -79,7 +79,7 @@ Json scenario_load(Host& host, const Json& arguments) {
             }
         }
     } else if (const auto file = arguments.find("file"); file != arguments.end()) {
-        scenario = read_scenario_file(std::filesystem::path(file->get<std::string>()));
+        scenario = read_scenario_file(file_argument(arguments));
     } else {
         scenario = parse_scenario(arguments["text"].get<std::string_view>());
     }
@@ -95,7 +95,7 @@ Json scenario_text(Host& host, const Json&) {
 }
 
 Json scenario_save(Host& host, const Json& arguments) {
-    const std::filesystem::path file(arguments["file"].get<std::string>());
+    const std::filesystem::path file = file_argument(arguments);
     may_write(file, scenario_file_ending, "a scenario", arguments);
     const auto written = write_scenario_file(as_it_is(host.session->simulation()), file);
     if (!written) {

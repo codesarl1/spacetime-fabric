@@ -12,6 +12,7 @@ module;
 #include <Eigen/Core>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -295,6 +296,18 @@ Json view_of(const view::Session& session) {
 // scenario is called and described as is the caller's own text, and a caller may be a
 // language model reading text that someone else wrote for it. A file ending in .stf or
 // .png is run by nothing.
+std::filesystem::path file_argument(const Json& arguments, std::string_view key) {
+    const auto& name = arguments.at(std::string(key)).get_ref<const std::string&>();
+    if (std::ranges::any_of(name, [](char character) {
+            const auto code = static_cast<unsigned char>(character);
+            return code < 0x20U || code == 0x7FU;
+        })) {
+        refuse(std::format("a file's name has no control characters in it (a NUL, a line break and the like); got {}",
+                           Json(name).dump()));
+    }
+    return {std::u8string(name.begin(), name.end())};
+}
+
 void may_write(const std::filesystem::path& file, std::string_view ending, std::string_view what,
                const Json& arguments) {
     if (file.extension() != std::filesystem::path(ending)) {
