@@ -144,13 +144,28 @@ std::string describe(double value, const Unit& unit) {
     std::string number = std::abs(in_unit) >= 9999.5 ? std::format("{:.0f}", in_unit) : std::format("{:.4g}", in_unit);
     if (!unit.name.empty()) {
         number += ' ';
-        number += unit.name;
+        // One of them is one hour, not one hours.
+        const bool one = number == "1 " || number == "-1 ";
+        if (one && unit.name == "centuries") {
+            number += "century";
+        } else if (one && (unit.name == "hours" || unit.name == "days" || unit.name == "years" ||
+                           unit.name == "degrees" || unit.name.starts_with("light-"))) {
+            number += unit.name.substr(0, unit.name.size() - 1);
+        } else {
+            number += unit.name;
+        }
     }
     return number;
 }
 
 std::string describe(Measure measure, double value) {
-    return describe(value, unit_for(measure, value));
+    // The unit is chosen for the value as it is written: 0.99996 m is "1 m", not "1000 mm".
+    double written = value;
+    if (value != 0.0 && std::isfinite(value)) {
+        const double digit = std::pow(10.0, std::floor(std::log10(std::abs(value))) - 3.0);
+        written = std::round(value / digit) * digit;
+    }
+    return describe(value, unit_for(measure, written));
 }
 
 } // namespace stf::view

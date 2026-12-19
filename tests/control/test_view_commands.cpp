@@ -283,7 +283,9 @@ TEST_CASE("what the picture shows is told: the form of the fabric and where the 
     CHECK(picture["sheet"].at("grid_spacing_in_words") == stf::view::describe_length(legend.grid_spacing));
     CHECK(picture["sheet"].at("radius") == legend.sheet_radius);
     CHECK(picture["sheet"].at("flat_grid") == true);
-    CHECK(picture["sheet"].at("exaggeration") == legend.exaggeration(0.0));
+    CHECK(picture["sheet"].at("exaggeration") == legend.exaggeration(legend.mapping.floor));
+    CHECK(picture["sheet"].at("exaggeration_deepest") == legend.exaggeration(legend.deepest_slowing));
+    CHECK(picture["sheet"].at("exaggeration_deepest") <= picture["sheet"].at("exaggeration"));
     CHECK(picture["sheet"].at("exaggeration") > 1.0e3); // the sheet is drawn far deeper than true proportion
     CHECK(picture["sheet"].at("falling_with") == key_of(legend.local_to));
     CHECK(picture["sheet"].at("falling_with") ==

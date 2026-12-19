@@ -578,8 +578,8 @@ TEST_CASE("the scale is fitted to what can be seen of a well, and the legend sta
         const double at_star = stf::gfx::sheet_placement_level(sheet, scenario.state.position[star]);
         CHECK(far.legend.mapping.depth(at_star) > 0.1 * far.legend.deepest);
 
-        // From 300 km the horizon is a disc, and the scale runs to it: not to the middle of
-        // the hole, for which the sheet has only the rounding it gives every body.
+        // From 300 km the horizon is a disc, and the scale runs to it. Inside, the sheet as it
+        // is computed is level with it: clocks stand still there, and nothing is slower.
         camera.distance = 3.0e5;
         const SheetPlan near =
             stf::view::plan_sheet(settings, scenario.bodies, scenario.gm, scenario.state, camera, height);
@@ -588,7 +588,7 @@ TEST_CASE("the scale is fitted to what can be seen of a well, and the legend sta
         CHECK_FALSE(near.legend.bottom_out_of_sight);
         CHECK_THAT(near.fitted.highest, WithinRel(1.0 + from_star, 1e-12));
         CHECK_THAT(near.legend.deepest_slowing, WithinRel(1.0 + from_star, 1e-12));
-        CHECK_THAT(stf::gfx::sheet_level(near.description(), camera.focus), WithinRel(1.5 + from_star, 1e-12));
+        CHECK_THAT(stf::gfx::sheet_level(near.description(), camera.focus), WithinRel(1.0 + from_star, 1e-12));
 
         // A star in its place has no horizon: the scale runs to its centre.
         Scenario with_star = scenario;

@@ -47,7 +47,9 @@ constexpr std::array<TrailQuantity, 10> quantities = {{
      "-GM/r per kilogram: of the one body, or of all the others when measured from the barycentre.", "J/kg", true,
      false},
     {TrailColor::orbital_energy, "orbital_energy", "Orbital energy",
-     "Kinetic plus potential, per kilogram: below zero, the body is bound and cannot leave.", "J/kg", true, false},
+     "Kinetic plus potential, per kilogram. Measured from a body, of the two around each other (the pull of both "
+     "counts, as in Kepler's laws): below zero, they are bound and cannot part.",
+     "J/kg", true, false},
     {TrailColor::eccentricity, "eccentricity", "Eccentricity",
      "Of the orbit around what it is measured from, as if the two were alone: 0 a circle, 1 the edge of escape.", "",
      true, false},
@@ -91,18 +93,6 @@ std::string three_digits(double value) {
     }
     const double size = std::abs(value);
     return std::format("{:.{}f}", value, size >= 100.0 ? 0 : size >= 10.0 ? 1 : 2);
-}
-
-// A value in the unit, or in a thousandth or a thousand of it, whichever reads best.
-std::string scaled(double value, std::string_view unit, std::string_view small_unit, std::string_view large_unit) {
-    const double size = std::abs(value);
-    if (size != 0.0 && size < 0.9995) {
-        return std::format("{} {}", three_digits(value * 1.0e3), small_unit);
-    }
-    if (size >= 999.5) {
-        return std::format("{} {}", three_digits(value / 1.0e3), large_unit);
-    }
-    return std::format("{} {}", three_digits(value), unit);
 }
 
 } // namespace
@@ -205,23 +195,18 @@ std::string describe_trail_value(TrailColor color, double value) {
     if (!std::isfinite(value)) {
         return "-";
     }
+    // In the units the Graph panel's axes and every other number of a measure are in.
     switch (color) {
     case TrailColor::distance:
-        return describe_length(value);
     case TrailColor::speed:
     case TrailColor::radial_speed:
-        return scaled(value, "m/s", "mm/s", "km/s");
     case TrailColor::acceleration:
-        return scaled(value, "m/s\u00b2", "mm/s\u00b2", "km/s\u00b2");
     case TrailColor::kinetic_energy:
     case TrailColor::potential_energy:
     case TrailColor::orbital_energy:
-        if (std::abs(value) >= 999.5e3) {
-            return scaled(value / 1.0e6, "MJ/kg", "kJ/kg", "GJ/kg");
-        }
-        return scaled(value, "J/kg", "mJ/kg", "kJ/kg");
+        return describe(measure_of(color), value);
     case TrailColor::clock_slowing:
-        return std::format("{} a day", scaled(value * constants::day * 1.0e3, "ms", "\u00b5s", "s"));
+        return std::format("{} a day", describe(Measure::time, value * constants::day));
     case TrailColor::eccentricity:
         return std::format("{:.4f}", value);
     case TrailColor::body:

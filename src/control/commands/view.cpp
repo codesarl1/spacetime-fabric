@@ -204,7 +204,10 @@ Json picture_describe(Host& host, const Json& arguments) {
                  {"deepest", legend.deepest},
                  {"at_horizon", legend.at_horizon},
                  {"bottom_out_of_sight", legend.bottom_out_of_sight},
-                 {"exaggeration", number_or_null(legend.exaggeration(0.0))},
+                 // As the legend states it: at the level of the sheet, and (drawn logarithmically)
+                 // less in the wells, down to the deepest.
+                 {"exaggeration", number_or_null(legend.exaggeration(legend.mapping.floor))},
+                 {"exaggeration_deepest", number_or_null(legend.exaggeration(legend.deepest_slowing))},
                  {"grid_spacing", legend.grid_spacing},
                  {"grid_spacing_in_words", view::describe_length(legend.grid_spacing)},
                  {"radius", legend.sheet_radius},

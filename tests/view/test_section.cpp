@@ -499,3 +499,28 @@ TEST_CASE("a cut marks the bodies it passes and not those far beside it, and rea
     }
     CHECK(raising_before_lowering > 0);
 }
+
+TEST_CASE("a cut through a black hole goes no deeper than its horizon", "[view][section]") {
+    // Clocks stand still at the horizon, and none is slower: no place in the cut, nor the
+    // reading under the mouse, says a clock loses more than a day each day.
+    const stf::Scenario scenario = *stf::make_scenario("sgr-a-star");
+    const auto hole = static_cast<int>(
+        std::ranges::find(scenario.bodies, stf::BodyKind::black_hole, &stf::BodyInfo::kind) - scenario.bodies.begin());
+    REQUIRE(hole < static_cast<int>(scenario.bodies.size()));
+    const int other = hole == 0 ? 1 : 0;
+    stf::view::ViewSettings settings;
+    settings.focus_body = hole;
+    OrbitCamera camera;
+    camera.focus = scenario.state.position[static_cast<std::size_t>(hole)];
+    camera.distance = 3.0 * scenario.bodies[static_cast<std::size_t>(hole)].radius;
+    const stf::view::SheetPlan plan =
+        stf::view::plan_sheet(settings, scenario.bodies, scenario.gm, scenario.state, camera, height);
+    const SheetSection section = cut_sheet(plan, scenario.state, {.shown = true, .body_a = hole, .body_b = other});
+    const stf::gfx::SheetDescription sheet = plan.description();
+    const double at_horizon = stf::gfx::sheet_level(
+        sheet, section.start + scenario.bodies[static_cast<std::size_t>(hole)].radius * section.direction);
+    REQUIRE(section.along.front() < 0.0); // the cut passes the hole's centre
+    const double deepest = *std::ranges::max_element(section.level);
+    CHECK(deepest <= at_horizon * (1.0 + 1e-9));
+    CHECK(stf::view::read_section(plan, section, 0.0).level <= at_horizon * (1.0 + 1e-9));
+}

@@ -344,7 +344,8 @@ std::vector<Command> make_table() {
         entry("picture_describe",
               "What the picture shows",
               "Composes the picture as it would be drawn now and says what is in it: the camera, the form of the "
-              "fabric with what its legend says (the scale of the sheet, the lattice's exaggeration, the clock "
+              "fabric with what its legend says (the scale of the sheet, how much deeper it is drawn than true "
+              "proportion at its level and in its deepest well, the lattice's exaggeration, the clock "
               "slowing on each shell), the colour scale of the trails when they are coloured by a quantity, and "
               "where each body is in the picture [pixels].",
               R"({"type":"object","properties":{

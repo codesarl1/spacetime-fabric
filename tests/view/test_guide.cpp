@@ -161,6 +161,14 @@ TEST_CASE("the guide's numbers are worded for reading", "[view][guide]") {
     CHECK(describe_time_lost_daily(2.55e-8) == "2.2 ms");
     CHECK(describe_time_lost_daily(6.96e-10) == "60 \u00b5s");
     CHECK(describe_time_lost_daily(3.0e-15) == "0.3 ns");
+    // Beyond milliseconds, seconds, minutes and hours: the star S2 near Sagittarius A*, and
+    // the black holes of OJ 287. Energies likewise beyond gigajoules.
+    CHECK(describe_time_lost_daily(3.54e-4) == "31 s");
+    CHECK(describe_time_lost_daily(0.0694) == "1.7 h");
+    CHECK(describe_time_lost_daily(0.0115) == "17 min");
+    CHECK(describe_time_lost_daily(1.1574e-5) == "1.0 s"); // not "1000 ms"
+    CHECK(describe_energy(6.3e15) == "6.30 PJ");
+    CHECK(describe_energy(-2.4e12) == "-2.40 TJ");
     // (The units an axis is marked in.)
     CHECK(stf::view::axis_unit(6.4e8).name == "thousand km");
     CHECK(stf::view::axis_unit(6.4e8).metres == 1.0e6);

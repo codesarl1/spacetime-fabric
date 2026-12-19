@@ -144,7 +144,16 @@ std::string format_time_lost(double slowing) {
     if (size < 1.0e-3) {
         return std::format("{:.3g} \u00b5s/day", per_day * 1.0e6);
     }
-    return std::format("{:.3g} ms/day", per_day * 1.0e3);
+    if (size < 1.0) {
+        return std::format("{:.3g} ms/day", per_day * 1.0e3);
+    }
+    if (size < 60.0) {
+        return std::format("{:.3g} s/day", per_day);
+    }
+    if (size < 3600.0) {
+        return std::format("{:.3g} min/day", per_day / 60.0);
+    }
+    return std::format("{:.3g} h/day", per_day / 3600.0);
 }
 
 // A short time in the unit that suits its size: "12.3 ns", "4.56 ms", "7.89 s".

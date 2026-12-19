@@ -119,3 +119,18 @@ TEST_CASE("a value in words is in the unit that suits it, without powers of ten"
     // In a unit already chosen.
     CHECK(describe(2.5e12, unit_for(Measure::energy, 1.0e15)) == "0.0025 PJ");
 }
+
+TEST_CASE("the unit is chosen for the value as it is written, and one of a unit is singular", "[view][units]") {
+    using stf::view::describe;
+    using stf::view::Measure;
+    CHECK(describe(Measure::length, 0.99996) == "1 m"); // not "1000 mm"
+    CHECK(describe(Measure::length, 9.9996e-4) == "1 mm");
+    CHECK(describe(Measure::time, 3600.0) == "1 hour");
+    CHECK(describe(Measure::time, 7200.0) == "2 hours");
+    CHECK(describe(Measure::time, -86400.0) == "-1 day");
+    CHECK(describe(Measure::time, 100.0 * 365.25 * 86400.0) == "1 century");
+    CHECK(describe(Measure::angle, 3600.0) == "1 degree");
+    CHECK(describe(Measure::length, stf::constants::light_year) == "1 light-year");
+    CHECK(describe(Measure::length, 1.5 * stf::constants::light_year) == "1.5 light-years");
+    CHECK(describe(Measure::angle, 2.0e-6) == "2 \u00b5as"); // a unit that only looks plural
+}

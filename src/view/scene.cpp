@@ -156,8 +156,11 @@ gfx::OrbitCamera frame_bodies(const State& state, const ViewSettings& settings, 
         reach = 1.0e7; // a single body: a view some thousands of kilometres across
     }
     // Far enough for a sphere of that radius around the focus to fit the height of the
-    // picture, with a margin; orbits are then in view all the way round.
-    camera.distance = 1.25 * reach / std::sin(0.5 * camera.vertical_fov);
+    // picture, with a margin; orbits are then in view all the way round. No farther than the
+    // camera goes, which the GPU's single-precision numbers allow (a body farther out than
+    // that is then out of the picture).
+    camera.distance = std::clamp(1.25 * reach / std::sin(0.5 * camera.vertical_fov), gfx::OrbitCamera::min_distance,
+                                 gfx::OrbitCamera::max_distance);
     return camera;
 }
 

@@ -248,6 +248,20 @@ TEST_CASE("preferences are kept in a file and found there again", "[view][prefer
     CHECK(directory.preferences == build);
     REQUIRE(directory.ignored.size() == 1);
     CHECK(directory.ignored[0] == "cannot read '" + scratch.path.string() + "'");
+    // Nor a file larger than any file of preferences (it is sparse, and costs no disk).
+    const std::filesystem::path huge = scratch.path / "huge.ini";
+    std::ofstream(huge).put('#');
+    std::filesystem::resize_file(huge, 2U << 20U);
+    const auto large = stf::view::read_preferences(huge, build);
+    CHECK(large.preferences == build);
+    REQUIRE(large.ignored.size() == 1);
+    CHECK(large.ignored[0] == "cannot read '" + huge.string() + "'");
+    // A byte-order mark at the start is not taken for part of the first line.
+    const std::filesystem::path marked = scratch.path / "marked.ini";
+    std::ofstream(marked, std::ios::binary) << "\xEF\xBB\xBF" << "frame-limit = 30\n";
+    const auto with_mark = stf::view::read_preferences(marked, build);
+    CHECK(with_mark.ignored.empty());
+    CHECK(with_mark.preferences.frame_limit == 30);
 }
 
 TEST_CASE("a limit on pictures a second is a whole number from 1 to 1000, or off", "[view][preferences]") {

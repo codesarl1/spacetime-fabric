@@ -115,13 +115,18 @@ TEST_CASE("a trail's quantities are measured from the body chosen", "[view][trai
 
 TEST_CASE("values of the quantities are written with their units", "[view][trails]") {
     using stf::view::describe_trail_value;
-    CHECK(describe_trail_value(TrailColor::speed, 1022.0) == "1.02 km/s");
+    // In the units every value of its measure is in (the Graph panel's axes too).
+    CHECK(describe_trail_value(TrailColor::speed, 1022.0) == "1.022 km/s");
     CHECK(describe_trail_value(TrailColor::radial_speed, -12.5) == "-12.5 m/s");
     CHECK(describe_trail_value(TrailColor::acceleration, 0.00272) == "2.72 mm/s\u00b2");
     CHECK(describe_trail_value(TrailColor::orbital_energy, -3.93e5) == "-393 kJ/kg");
     CHECK(describe_trail_value(TrailColor::kinetic_energy, 4.4e8) == "440 MJ/kg");
     CHECK(describe_trail_value(TrailColor::clock_slowing, 1.0e-9) == "86.4 \u00b5s a day");
-    CHECK(describe_trail_value(TrailColor::distance, 3.844e8) == stf::view::describe_length(3.844e8));
+    CHECK(describe_trail_value(TrailColor::distance, 3.844e8) == "1.282 light-seconds");
+    // Small values keep their digits: the pull of the Sun on Voyager 1, and on Proxima from
+    // Alpha Centauri.
+    CHECK(describe_trail_value(TrailColor::acceleration, 3.0e-7) == "300 nm/s\u00b2");
+    CHECK(describe_trail_value(TrailColor::acceleration, 7.0e-11) == "70 pm/s\u00b2");
     CHECK(describe_trail_value(TrailColor::speed, std::nan("")) == "-");
 }
 

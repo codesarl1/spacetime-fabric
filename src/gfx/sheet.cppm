@@ -48,6 +48,11 @@ struct SheetSource {
     /// as if the body had this radius: where its well is as wide as it is drawn. The sheet
     /// itself is not affected; this is where to put things, not the field.
     double drawn_radius = 0.0;
+    /// A black hole: its well ends at its horizon (`radius`), where clocks stand still, and
+    /// what is computed here of the sheet is level with that inside it. (The GPU draws the
+    /// inside rounded off as any body's; it is narrower than the horizon, which is seen as a
+    /// disc in black.)
+    bool ends_at_horizon = false;
 };
 
 /// A linear function of position: value + gradient . (point - about).

@@ -31,6 +31,8 @@ double sheet_slowing(std::span<const SheetSource> sources, const Vec3& point) {
             if (r > 0.0) {
                 slowing += source.gm_over_c2 / r;
             }
+        } else if (source.ends_at_horizon) {
+            slowing += source.gm_over_c2 / radius;
         } else {
             slowing += source.gm_over_c2 * (3.0 * radius * radius - r * r) / (2.0 * radius * radius * radius);
         }
@@ -48,7 +50,7 @@ Vec3 sheet_slowing_gradient(std::span<const SheetSource> sources, const Vec3& po
             if (r > 0.0) {
                 gradient -= source.gm_over_c2 / (r * r * r) * offset;
             }
-        } else {
+        } else if (!source.ends_at_horizon) {
             gradient -= source.gm_over_c2 / (radius * radius * radius) * offset;
         }
     }

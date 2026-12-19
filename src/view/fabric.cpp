@@ -179,7 +179,8 @@ SheetPlan plan_sheet(const ViewSettings& view, std::span<const BodyInfo> bodies,
         plan.sources.push_back({.position = on_sheet(shown.position[i]),
                                 .gm_over_c2 = gm[i] / constants::c2,
                                 .radius = radius,
-                                .drawn_radius = drawn});
+                                .drawn_radius = drawn,
+                                .ends_at_horizon = bodies[i].kind == BodyKind::black_hole && bodies[i].radius > 0.0});
         plan.bodies.push_back(i);
         if (static_cast<int>(i) != focus_body) {
             others.push_back(plan.sources.back());

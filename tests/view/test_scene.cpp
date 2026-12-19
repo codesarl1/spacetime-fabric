@@ -304,6 +304,15 @@ TEST_CASE("a lone body is framed at a sensible distance", "[view]") {
     CHECK(camera.focus == Vec3(1.0e11, 0.0, 0.0));
 }
 
+TEST_CASE("bodies far apart are framed no farther than the camera goes", "[view]") {
+    // A system of one's own, a thousand light-years across: the camera stops at its limit.
+    stf::State state;
+    state.add(Vec3::Zero(), Vec3::Zero());
+    state.add(Vec3(1.0e3 * stf::constants::light_year, 0.0, 0.0), Vec3::Zero());
+    const stf::gfx::OrbitCamera camera = stf::view::frame_bodies(state, ViewSettings{});
+    CHECK(camera.distance == stf::gfx::OrbitCamera::max_distance);
+}
+
 TEST_CASE("bodies are drawn at their true size, or as markers when that is too small to see", "[view]") {
     const Simulation simulation = simulation_of("earth-moon");
     ViewSettings settings = stf::view::default_settings(simulation.scenario());

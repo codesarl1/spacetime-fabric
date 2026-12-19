@@ -12,6 +12,7 @@ module;
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
@@ -292,12 +293,21 @@ PreferencesRead read_preferences(const std::filesystem::path& file, const Prefer
     if (!std::filesystem::exists(file, error)) {
         return {.preferences = defaults, .ignored = {}};
     }
-    // Something that is there and is not a file (a directory opens, and reads as nothing).
+    // Something that is there and is not a file (a directory, or a pipe or a device that
+    // could keep the program waiting or fill its memory) is not read, nor a file larger than
+    // any file of preferences.
+    constexpr std::uintmax_t largest = 1U << 20U;
     const bool is_file = std::filesystem::is_regular_file(file, error);
-    std::ifstream in(file, std::ios::binary);
-    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    if (!is_file || !in.is_open() || in.bad()) {
+    if (!is_file || std::filesystem::file_size(file, error) > largest || error) {
         return {.preferences = defaults, .ignored = {std::format("cannot read '{}'", file.string())}};
+    }
+    std::ifstream in(file, std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!in.is_open() || in.bad()) {
+        return {.preferences = defaults, .ignored = {std::format("cannot read '{}'", file.string())}};
+    }
+    if (text.starts_with("\xEF\xBB\xBF")) {
+        text.erase(0, 3); // a byte-order mark, which some editors put at the start
     }
     return parse_preferences(text, defaults);
 }

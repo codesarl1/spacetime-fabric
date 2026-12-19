@@ -174,17 +174,15 @@ std::string describe_speed(double metres_per_second) {
 }
 
 std::string describe_energy(double joules) {
-    const double size = std::abs(joules);
-    if (size < 999.5) {
-        return three_digits(joules) + " J";
+    // Joules with the prefix that keeps the number below a thousand: J, kJ, MJ, ... YJ.
+    constexpr std::array<std::string_view, 9> prefixes = {"", "k", "M", "G", "T", "P", "E", "Z", "Y"};
+    double value = joules;
+    std::size_t prefix = 0;
+    while (std::abs(value) >= 999.5 && prefix + 1 < prefixes.size()) {
+        value /= 1.0e3;
+        ++prefix;
     }
-    if (size < 999.5e3) {
-        return three_digits(joules / 1.0e3) + " kJ";
-    }
-    if (size < 999.5e6) {
-        return three_digits(joules / 1.0e6) + " MJ";
-    }
-    return three_digits(joules / 1.0e9) + " GJ";
+    return std::format("{} {}J", three_digits(value), prefixes[prefix]);
 }
 
 std::string describe_time_lost_daily(double slowing) {
@@ -197,14 +195,21 @@ std::string describe_time_lost_daily(double slowing) {
         }
         return std::format("{:.{}f}", value, std::abs(value) >= 9.95 ? 0 : 1);
     };
-    // A value that two digits round up to the next unit is written in that unit: 999 ns is "1.0 us".
-    if (size < 0.995e-6) {
-        return two_digits(seconds * 1.0e9) + " ns";
+    // In the largest unit of which there is one or more, counting a value that two digits
+    // round up to one (999 ns is "1.0 \u00b5s"): up to hours, as a day holds 24 of them.
+    struct Step {
+        double size;
+        std::string_view name;
+    };
+    constexpr std::array<Step, 6> units = {
+        {{1.0e-9, "ns"}, {1.0e-6, "\u00b5s"}, {1.0e-3, "ms"}, {1.0, "s"}, {60.0, "min"}, {3600.0, "h"}}};
+    const Step* chosen = &units.front();
+    for (const Step& step : units) {
+        if (size >= 0.995 * step.size) {
+            chosen = &step;
+        }
     }
-    if (size < 0.995e-3) {
-        return two_digits(seconds * 1.0e6) + " \u00b5s";
-    }
-    return two_digits(seconds * 1.0e3) + " ms";
+    return std::format("{} {}", two_digits(seconds / chosen->size), chosen->name);
 }
 
 GuideFacts guide_facts(const Session& session) {
