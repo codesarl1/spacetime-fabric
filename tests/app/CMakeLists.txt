@@ -474,8 +474,10 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
         PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 4 frames.*0 GPU error")
 
     # A renderer that returns at once instead of waiting for the display (bgfx, when its window
-    # cannot be seen) does not have the program run thousands of frames a second: in the one
-    # second this runs there are fewer than 300.
+    # cannot be seen) does not have the program run thousands of frames a second: a frame is
+    # held to half the time between two pictures on the fastest display, or to 4 ms if none
+    # says (asleep), so in the one second this runs there are fewer than 300 where the displays
+    # show up to 150 pictures a second.
     add_test(NAME app.${_renderer}.does_not_race_when_nothing_holds_it_back
         COMMAND spacetime_fabric --renderer ${_renderer} --run-for 1)
     set_tests_properties(app.${_renderer}.does_not_race_when_nothing_holds_it_back PROPERTIES

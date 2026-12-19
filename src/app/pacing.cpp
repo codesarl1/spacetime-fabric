@@ -74,7 +74,7 @@ std::chrono::steady_clock::duration shortest_wait_for_a_display() {
         }
     }
     if (fastest <= 0) {
-        return std::chrono::milliseconds(2);
+        return std::chrono::milliseconds(4);
     }
     return std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double>(0.5 / fastest));
