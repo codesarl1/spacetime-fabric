@@ -92,9 +92,17 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
     pass.SetBindGroup(1, sheet_bind_group_);
     pass.SetBindGroup(2, lattice_bind_group_);
     pass.SetBindGroup(3, shell_bind_group_);
+    // A pipeline the GPU could not make is left out, with what it draws: that was reported
+    // as an error when it failed, and the rest of the picture is still drawn.
+    const auto use = [&](const wgpu::RenderPipeline& pipeline) {
+        if (pipeline == nullptr) {
+            return false;
+        }
+        pass.SetPipeline(pipeline);
+        return true;
+    };
 
-    if (!frame.spheres.empty()) {
-        pass.SetPipeline(sphere_pipeline_);
+    if (!frame.spheres.empty() && use(sphere_pipeline_)) {
         pass.SetVertexBuffer(0, sphere_vertices_);
         pass.SetVertexBuffer(1, sphere_instances_, 0, sphere_bytes);
         pass.SetIndexBuffer(sphere_indices_, wgpu::IndexFormat::Uint32);
@@ -107,8 +115,7 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
     const auto draw_lines = [&] {
         // The lattice is lines too; it has no points to be read: the shader works out
         // each piece from its number.
-        if (lattice_pieces > 0) {
-            pass.SetPipeline(lattice_pipeline_);
+        if (lattice_pieces > 0 && use(lattice_pipeline_)) {
             pass.Draw(4, lattice_pieces);
         }
         if (!with_lines) {
@@ -125,7 +132,9 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
                     continue;
                 }
                 if (!pipeline_set) {
-                    pass.SetPipeline(on_sheet ? line_on_sheet_pipeline_ : line_pipeline_);
+                    if (!use(on_sheet ? line_on_sheet_pipeline_ : line_pipeline_)) {
+                        break;
+                    }
                     pipeline_set = true;
                 }
                 pass.Draw(4, strip.count - 1, 0, strip.first);
@@ -142,7 +151,9 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
         draw_lines();
         pass.SetIndexBuffer(sheet_indices_, wgpu::IndexFormat::Uint32);
         for (const wgpu::RenderPipeline& pipeline : {sheet_depth_pipeline_, sheet_pipeline_}) {
-            pass.SetPipeline(pipeline);
+            if (!use(pipeline)) {
+                continue;
+            }
             // One patch of the mesh per instance; the shader finds the patch by its number.
             for (std::uint32_t patch = 0; patch < sheet_patches; ++patch) {
                 pass.DrawIndexed(sheet_index_count_, 1, 0, 0, patch);
@@ -150,8 +161,8 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
         }
         // The flat grid to compare the sheet with: lines in the plane, over whatever of
         // the sheet is behind them, on one square.
-        if (frame.sheet.flat_grid_strength > 0.0F && frame.sheet.shading == SheetShading::surface) {
-            pass.SetPipeline(flat_grid_pipeline_);
+        if (frame.sheet.flat_grid_strength > 0.0F && frame.sheet.shading == SheetShading::surface &&
+            use(flat_grid_pipeline_)) {
             pass.Draw(4);
         }
     }
@@ -159,8 +170,7 @@ void DawnRenderer::render_scene(const SceneFrame& frame) {
 
     // The shells add their light to the finished picture, wherever no body is in front
     // of them.
-    if (shell_indices > 0) {
-        pass.SetPipeline(shell_pipeline_);
+    if (shell_indices > 0 && use(shell_pipeline_)) {
         pass.SetVertexBuffer(0, shell_vertices_, 0, frame.shells.vertices.size() * sizeof(ShellVertex));
         pass.SetIndexBuffer(shell_indices_, wgpu::IndexFormat::Uint32, 0,
                             std::uint64_t{shell_indices} * sizeof(std::uint32_t));
@@ -341,14 +351,15 @@ std::expected<Image, std::string> DawnRenderer::read_back(const wgpu::CommandEnc
     StepTimes times;
     queue_.Submit(1, &commands);
 
-    bool mapped = false;
+    // What the callback says is kept where it outlives this function: given up on after ten
+    // seconds, the callback is still called later (when the device goes, at the latest).
+    const auto mapped = std::make_shared<bool>(false);
     const auto buffer_size = static_cast<std::size_t>(buffer_descriptor.size);
     const wgpu::Future mapping = buffer.MapAsync(
         wgpu::MapMode::Read, 0, buffer_size, wgpu::CallbackMode::WaitAnyOnly,
-        [](wgpu::MapAsyncStatus status, wgpu::StringView, bool* ok) { *ok = status == wgpu::MapAsyncStatus::Success; },
-        &mapped);
+        [mapped](wgpu::MapAsyncStatus status, wgpu::StringView) { *mapped = status == wgpu::MapAsyncStatus::Success; });
     constexpr std::uint64_t ten_seconds_ns = 10'000'000'000ULL;
-    if (instance_.WaitAny(mapping, ten_seconds_ns) != wgpu::WaitStatus::Success || !mapped) {
+    if (instance_.WaitAny(mapping, ten_seconds_ns) != wgpu::WaitStatus::Success || !*mapped) {
         times("drawing a picture and reading it back (not finished)");
         return std::unexpected("could not read the picture back from the GPU");
     }

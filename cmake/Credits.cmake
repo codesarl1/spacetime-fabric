@@ -107,6 +107,24 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
     stf_notice("SPIR-V Headers" "(the version Dawn pins)" "MIT-style (Khronos)" "https://github.com/KhronosGroup/SPIRV-Headers"
         "definitions used inside Dawn."
         "${dawn_SOURCE_DIR}/third_party/spirv-headers/LICENSE")
+    # What Dawn builds in for Vulkan (see RendererDependencies.cmake).
+    if(_dawn_vulkan)
+        stf_notice("SPIR-V Tools" "(the version Dawn pins)" "Apache-2.0" "https://github.com/KhronosGroup/SPIRV-Tools"
+            "checking and optimising the shaders Dawn makes for Vulkan."
+            "${dawn_SOURCE_DIR}/third_party/spirv-tools/LICENSE")
+        stf_notice("Vulkan Headers" "(the version Dawn pins)" "Apache-2.0 or MIT" "https://github.com/KhronosGroup/Vulkan-Headers"
+            "the definition of the Vulkan interface, used by Dawn."
+            "${dawn_SOURCE_DIR}/third_party/vulkan-headers/LICENSE.txt")
+        file(GLOB _stf_vulkan_utility_licence
+            "${dawn_SOURCE_DIR}/third_party/vulkan-utility-libraries/src/LICENSE*")
+        if(NOT _stf_vulkan_utility_licence)
+            message(FATAL_ERROR "Credits: the licence file of the Vulkan Utility Libraries is missing")
+        endif()
+        list(GET _stf_vulkan_utility_licence 0 _stf_vulkan_utility_licence)
+        stf_notice("Vulkan Utility Libraries" "(the version Dawn pins)" "Apache-2.0"
+            "https://github.com/KhronosGroup/Vulkan-Utility-Libraries"
+            "used inside Dawn for Vulkan." "${_stf_vulkan_utility_licence}")
+    endif()
 endif()
 if("bgfx" IN_LIST STF_RENDERER_LIST)
     stf_notice("bgfx" "v1.175.9682-625" "BSD-2-Clause" "https://github.com/bkaradzic/bgfx"

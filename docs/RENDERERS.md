@@ -357,7 +357,8 @@ Everything is exact unless something else is chosen, in keeping with the rule th
 not bought with accuracy without being asked. The Preferences panel offers the three
 settings and remembers the choice; `--shader-math` sets it for a run (`--fast-shader-math`
 is the same as `--shader-math fast`), and the application says on its `GPU:` line when it is
-not exact. At high resolutions the cost of exact is real (see [Drawing](#drawing)), and
+not exact. Where the GPU API does not let it be chosen (see below), the `GPU:` line and the
+Performance panel say what the API gives instead: `shader arithmetic as vulkan has it: fast`. At high resolutions the cost of exact is real (see [Drawing](#drawing)), and
 exact geometry is the setting for a display where it does not fit into a frame.
 
 **Not done for the other APIs.** With Dawn, `strictMath` also reaches Direct3D 11 and 12 (as

@@ -22,6 +22,7 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <chrono>
 #include <cstddef>
@@ -119,8 +120,10 @@ static_assert(max_shell_patches == 16); // as the array in the shader
 static_assert(sizeof(ShellUniforms) == 304);
 static_assert(sizeof(ShellVertex) == 28);
 
+// Counted from Dawn's callbacks, which may come on a thread of its own (a device lost
+// "spontaneously", errors in some backends).
 struct ErrorLog {
-    int count = 0;
+    std::atomic<int> count = 0;
 };
 
 // Compiled shaders kept in files for the next start: Dawn's cache of what it compiles, which

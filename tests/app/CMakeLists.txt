@@ -441,7 +441,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
     set_tests_properties(app.${_renderer}.runs_with_fast_shader_arithmetic PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, fast shader arithmetic\\)\n.*GPU: [^\n]*\\(${_renderer}, fast shader arithmetic\\)\n.*Drew 6 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*GPU: [^\n]*\\(${_renderer}, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 6 frames.*0 GPU error")
 
     # With only the shaders that place things computing as written, likewise.
     add_test(NAME app.${_renderer}.runs_with_exact_geometry
@@ -450,13 +450,13 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
     set_tests_properties(app.${_renderer}.runs_with_exact_geometry PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, shader arithmetic exact for geometry only\\)\n.*GPU: [^\n]*\\(${_renderer}, shader arithmetic exact for geometry only\\)\n.*Drew 6 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, (shader arithmetic exact for geometry only|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*GPU: [^\n]*\\(${_renderer}, (shader arithmetic exact for geometry only|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 6 frames.*0 GPU error")
     add_test(NAME app.${_renderer}.says_nothing_of_exact_shader_arithmetic
         COMMAND spacetime_fabric --renderer ${_renderer} --shader-math exact --frames 3)
     set_tests_properties(app.${_renderer}.says_nothing_of_exact_shader_arithmetic PROPERTIES
         LABELS gpu
-        FAIL_REGULAR_EXPRESSION "GPU error:;error:;shader arithmetic"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}\\)\n.*Drew 3 frames.*0 GPU error")
+        FAIL_REGULAR_EXPRESSION "GPU error:;error:;fast shader arithmetic;exact for geometry"
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Drew 3 frames.*0 GPU error")
 
     # A run told where its preferences are starts with them: the library and the arithmetic
     # the file asks for. What the command line asks for comes first, for that run.
@@ -465,13 +465,13 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
     set_tests_properties(app.${_renderer}.starts_with_the_preferences_of_a_file PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:;note:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, shader arithmetic exact for geometry only\\)\n.*Drew 4 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, (shader arithmetic exact for geometry only|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 4 frames.*0 GPU error")
     add_test(NAME app.${_renderer}.puts_the_command_line_before_the_preferences
         COMMAND spacetime_fabric --preferences=${_preferences}/${_renderer}.ini --shader-math fast --frames 4)
     set_tests_properties(app.${_renderer}.puts_the_command_line_before_the_preferences PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:;note:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, fast shader arithmetic\\)\n.*Drew 4 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 4 frames.*0 GPU error")
 
     # A renderer that returns at once instead of waiting for the display (bgfx, when its window
     # cannot be seen) does not have the program run thousands of frames a second: in the one
@@ -491,7 +491,7 @@ foreach(_renderer IN LISTS STF_RENDERER_LIST)
     set_tests_properties(app.${_renderer}.replaces_the_renderer PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}\\)\n.*GPU: [^\n]*\\(${_renderer}\\)\n.*Wrote .*app_${_renderer}_renewed\\.png.*Drew 8 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_renderer}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_renderer}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Wrote .*app_${_renderer}_renewed\\.png.*Drew 8 frames.*0 GPU error")
 
     # The other implementations of the inner loops, and panels brought to the front.
     set(_kernel_sets scalar eigen)
@@ -524,7 +524,7 @@ add_test(NAME app.starts_with_what_it_can_use_of_the_preferences
 set_tests_properties(app.starts_with_what_it_can_use_of_the_preferences PROPERTIES
     LABELS gpu
     FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-    PASS_REGULAR_EXPRESSION "GPU: [^\n]*, fast shader arithmetic\\)\n.*Drew 3 frames.*0 GPU error")
+    PASS_REGULAR_EXPRESSION "GPU: [^\n]*, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 3 frames.*0 GPU error")
 add_test(NAME app.says_which_graphics_interface_of_the_preferences_it_cannot_have
     COMMAND spacetime_fabric --preferences "${_preferences}/absent-api.ini" --frames 3)
 set_tests_properties(app.says_which_graphics_interface_of_the_preferences_it_cannot_have PROPERTIES
@@ -535,7 +535,7 @@ add_test(NAME app.starts_without_the_graphics_interface_of_the_preferences
 set_tests_properties(app.starts_without_the_graphics_interface_of_the_preferences PROPERTIES
     LABELS gpu
     FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-    PASS_REGULAR_EXPRESSION "GPU: [^\n]*, shader arithmetic exact for geometry only\\)\n.*Drew 3 frames.*0 GPU error")
+    PASS_REGULAR_EXPRESSION "GPU: [^\n]*, (shader arithmetic exact for geometry only|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew 3 frames.*0 GPU error")
 # The graphics interface asked for on the command line is another matter: that is an error,
 # and no preferences are spoken of.
 add_test(NAME app.refuses_a_graphics_interface_it_cannot_have
@@ -557,7 +557,7 @@ if(_renderer_count GREATER 1)
     set_tests_properties(app.switches_between_renderers PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_first}\\)\n.*GPU: [^\n]*\\(${_second}\\)\n.*GPU: [^\n]*\\(${_second}\\)\n.*Wrote .*app_switched\\.png.*Drew 12 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_first}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_second}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_second}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Wrote .*app_switched\\.png.*Drew 12 frames.*0 GPU error")
 
     add_test(NAME app.switches_back_to_the_first_renderer
         COMMAND spacetime_fabric --renderer ${_second} --scenario solar-system --fabric lattice --frames=6
@@ -565,7 +565,7 @@ if(_renderer_count GREATER 1)
     set_tests_properties(app.switches_back_to_the_first_renderer PROPERTIES
         LABELS gpu
         FAIL_REGULAR_EXPRESSION "GPU error:;error:"
-        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_second}\\)\n.*GPU: [^\n]*\\(${_first}\\)\n.*Drew 6 frames.*0 GPU error")
+        PASS_REGULAR_EXPRESSION "GPU: [^\n]*\\(${_second}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_first}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Drew 6 frames.*0 GPU error")
 
     add_test(NAME app.lists_the_adapters_of_every_renderer COMMAND spacetime_fabric --list-gpu)
     set_tests_properties(app.lists_the_adapters_of_every_renderer PROPERTIES
@@ -621,7 +621,7 @@ if(TARGET stf_control)
     endfunction()
 
     foreach(_renderer IN LISTS STF_RENDERER_LIST)
-        set(_started "GPU: [^\n]*\\(${_renderer}\\)\n.*Driven through the standard input and output [^\n]*\n")
+        set(_started "GPU: [^\n]*\\(${_renderer}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Driven through the standard input and output [^\n]*\n")
         # A picture described without the cut's line in it, and with it: three trails, and the cut.
         set(_no_cut "{[^\n]*\"result\":{\"width\":[^\n]*\"drawn\":{\"spheres\":3,\"lines\":3,[^\n]*\n")
         set(_cut "{[^\n]*\"result\":{\"width\":[^\n]*\"drawn\":{\"spheres\":3,\"lines\":4,[^\n]*\n")
@@ -707,7 +707,7 @@ if(TARGET stf_control)
             INPUT "${_sessions}/preferences.jsonl"
             LINES 6
             OUTPUT "^{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"exact\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"${STF_SIMD}\",\"typeface\":\"[a-z0-9]+\"},\"choices\":{\"renderer\":.[^\n]*\"${_renderer}\"[^\n]*\"kernels\":.\"scalar\",\"eigen\"[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"asked_for\":{[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",\"gpu_api\":\"[a-z0-9]+\",\"shader_arithmetic\":\"fast\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"width\":[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":1,\"message\":\"there is no rendering library \\\\\"glide\\\\\": there are [^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":{\"in_use\":{\"renderer\":\"${_renderer}\",[^\n]*\"shader_arithmetic\":\"fast\",\"vsync\":false,\"frame_limit\":0,\"kernels\":\"scalar\",\"typeface\":\"classic\"},[^\n]*\n$"
-            ERRORS "GPU: [^\n]*\\(${_renderer}\\)\n.*GPU: [^\n]*\\(${_renderer}, fast shader arithmetic\\)\n.*Drew [0-9]+ frames[^\n]*, 0 GPU error")
+            ERRORS "GPU: [^\n]*\\(${_renderer}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_renderer}, (fast shader arithmetic|shader arithmetic as [a-z0-9]+ has it: [a-z]+)\\)\n.*Drew [0-9]+ frames[^\n]*, 0 GPU error")
 
         # Its picture and its window as files, of the sizes asked for and answered.
         add_test(NAME app.${_renderer}.saves_its_picture_and_its_window_when_told
@@ -736,7 +736,7 @@ if(TARGET stf_control)
             INPUT "${CMAKE_CURRENT_BINARY_DIR}/served/switch.jsonl"
             LINES 3
             OUTPUT "\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"in_use\":{\"renderer\":\"${_second}\",[^\n]*\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"width\":"
-            ERRORS "GPU: [^\n]*\\(${_first}\\)\n.*GPU: [^\n]*\\(${_second}\\)\n.*Drew [0-9]+ frames[^\n]*, 0 GPU error")
+            ERRORS "GPU: [^\n]*\\(${_first}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*GPU: [^\n]*\\(${_second}(, shader arithmetic as [a-z0-9]+ has it: [a-z]+)?\\)\n.*Drew [0-9]+ frames[^\n]*, 0 GPU error")
     endif()
 else()
     # Built without automation, the program has no such option.

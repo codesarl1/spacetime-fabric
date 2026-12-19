@@ -128,12 +128,16 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
             std::unique_ptr<stf::gfx::Renderer> renderer = std::move(*created);
             // What draws, said at the start and whenever it changes.
             const auto announce = [&] {
-                // What the renderer does, which may be less exact than what was asked for.
+                // The arithmetic the shaders have, which is what was asked for where it can be
+                // chosen, and what the GPU API gives where it cannot.
                 const stf::gfx::ShaderMath math = renderer->shader_math();
-                const std::string_view arithmetic = math == stf::gfx::ShaderMath::fast ? ", fast shader arithmetic"
-                                                    : math == stf::gfx::ShaderMath::exact_geometry
-                                                        ? ", shader arithmetic exact for geometry only"
-                                                        : "";
+                const std::string arithmetic =
+                    math != in_use.shader_math
+                        ? std::format(", shader arithmetic as {} has it: {}",
+                                      stf::gfx::to_string(renderer->adapter().api), stf::gfx::to_string(math))
+                    : math == stf::gfx::ShaderMath::fast           ? ", fast shader arithmetic"
+                    : math == stf::gfx::ShaderMath::exact_geometry ? ", shader arithmetic exact for geometry only"
+                                                                   : "";
                 std::println(said, "GPU: {}  ({}{})", renderer->adapter().description(), renderer->name(), arithmetic);
             };
             announce();

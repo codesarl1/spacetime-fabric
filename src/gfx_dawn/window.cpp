@@ -146,8 +146,8 @@ void DawnRenderer::blit_scene(const ImDrawCmd& command) const {
         std::min((command.ClipRect.z - draw_data->DisplayPos.x) * draw_data->FramebufferScale.x, target_width);
     const float bottom =
         std::min((command.ClipRect.w - draw_data->DisplayPos.y) * draw_data->FramebufferScale.y, target_height);
-    if (right <= left || bottom <= top) {
-        return;
+    if (right <= left || bottom <= top || blit_pipeline_ == nullptr) {
+        return; // (a pipeline the GPU could not make was reported when it failed)
     }
 
     const wgpu::RenderPassEncoder pass(state->RenderPassEncoder);

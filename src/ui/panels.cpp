@@ -71,9 +71,10 @@ const char* shader_math_title(gfx::ShaderMath math) {
     return "";
 }
 
-// Why a renderer computes less exactly than it was asked to.
-constexpr const char* less_exact_than_asked = "This renderer has no means to ask the GPU for what was asked for here,\n"
-                                              "and the GPU computes as it likes.";
+// Why the shaders' arithmetic is not what was chosen.
+constexpr const char* not_chosen_here = "The arithmetic chosen cannot be chosen with this renderer and GPU API.\n"
+                                        "It can be asked of Metal, and with Dawn of Direct3D too. bgfx's shaders\n"
+                                        "for Direct3D are exact; Vulkan and OpenGL leave it to the driver.";
 
 std::string_view shader_math_note(gfx::ShaderMath math) {
     switch (math) {
@@ -534,17 +535,13 @@ void Workspace::draw_performance_panel(view::Session& session, gfx::Renderer& re
     text("{}", adapter.device);
     text("{}{}", adapter.kind, adapter.software ? ", on the CPU" : "");
     text("Renderer: {} on {}", renderer.name(), gfx::to_string(adapter.api));
-    // What the renderer does, which may be less exact than what was asked for.
-    const gfx::ShaderMath math_in_use = renderer.shader_math();
-    if (math_in_use == info.preferences.shader_math) {
-        text("Shader arithmetic: {}", shader_math_title(math_in_use));
-        ImGui::SetItemTooltip("%s", std::string(shader_math_note(math_in_use)).c_str());
-    } else {
-        text("Shader arithmetic: {} ({} asked for)", shader_math_title(math_in_use),
-             shader_math_title(info.preferences.shader_math));
-        ImGui::SetItemTooltip("%s",
-                              std::format("{}\n\n{}", shader_math_note(math_in_use), less_exact_than_asked).c_str());
-    }
+    // What the shaders do, which is what was asked for only where it can be chosen.
+    const gfx::ShaderMath math = renderer.shader_math();
+    const bool as_asked = math == info.preferences.shader_math;
+    text("Shader arithmetic: {}{}", shader_math_title(math),
+         as_asked ? "" : std::format(" (as {} has it)", gfx::to_string(adapter.api)));
+    ImGui::SetItemTooltip("%s%s%s", std::string(shader_math_note(math)).c_str(), as_asked ? "" : "\n\n",
+                          as_asked ? "" : not_chosen_here);
     if (ImGui::Button("Preferences...")) {
         show_panel(preferences_title);
     }
@@ -663,11 +660,13 @@ void Workspace::draw_preferences_panel(gfx::Renderer& renderer, const FrameInfo&
     }
     ImGui::SetItemTooltip("How the GPU carries out the arithmetic of the sheet and the lattice, which is\n"
                           "arranged to be exact enough in single precision if it is done as written.\n"
+                          "It can be chosen on Metal, and with Dawn on Direct3D too. bgfx's shaders for\n"
+                          "Direct3D are exact; Vulkan and OpenGL leave it to the driver.\n"
                           "Now: %s",
                           std::string(shader_math_note(in_use.shader_math)).c_str());
     if (const gfx::ShaderMath math_in_use = renderer.shader_math(); math_in_use != in_use.shader_math) {
         ImGui::TextDisabled("In use here: %s", shader_math_title(math_in_use));
-        ImGui::SetItemTooltip("%s", less_exact_than_asked);
+        ImGui::SetItemTooltip("%s\n\n%s", std::string(shader_math_note(math_in_use)).c_str(), not_chosen_here);
     }
 
     ImGui::Checkbox("VSync", &wanted.vsync);
@@ -912,7 +911,8 @@ void Workspace::draw_physics_panel(view::Session& session) {
     // their own centre of mass, laid out as the system is seen on the sky.
     const Scenario& scenario = simulation.scenario();
     const std::string_view group = scenario_group(scenario.key);
-    const bool solar_system = group == "Solar system";
+    // The missions fly in the solar system, in its coordinates and with its bodies.
+    const bool solar_system = group == "Solar system" || group == "Spacecraft";
     ImGui::SeparatorText("Coordinates and data");
     if (solar_system) {
         paragraph("Barycentric coordinates along the axes of the ecliptic of J2000; time is barycentric dynamical "
@@ -963,15 +963,24 @@ void Workspace::draw_physics_panel(view::Session& session) {
                "the path it was tracked on after a month and 21 000 km after a year: for a spacecraft this is "
                "the largest error by far.");
     }
+    const bool with_moon = std::ranges::any_of(bodies, [](const BodyInfo& body) { return body.key == "moon"; });
     if (solar_system) {
-        if (simulation.acting(Effect::figures)) {
+        if (!with_moon) {
+            // A mission's scenario has the bodies that matter to it.
+            bullet("The bodies this scenario leaves out: it has those whose pull matters most to what it shows.");
+        }
+        if (!simulation.acting(Effect::figures)) {
+            bullet(std::format("The shapes of the bodies and their tides: every body is a point.{} Switch on "
+                               "\"Shapes of the bodies\" in the Simulation panel to have them.",
+                               with_moon ? " Without the Earth's bulge the Moon is about 2 km from where JPL has it "
+                                           "after a month and 23 km after a year."
+                                         : ""));
+        } else if (with_moon) {
             bullet("The Moon's own shape and turning, and the tides: with the Earth's shape the Moon is 0.5 km from "
                    "where JPL has it after a year, relative to the Earth, and 6 km after ten. This is the largest "
                    "error for the Moon.");
         } else {
-            bullet("The shapes of the bodies and their tides: every body is a point. Without the Earth's bulge the "
-                   "Moon is about 2 km from where JPL has it after a month and 23 km after a year. Switch on "
-                   "\"Shapes of the bodies\" in the Simulation panel to have it.");
+            bullet("The tides, and the shapes of bodies other than the Sun and the Earth.");
         }
         bullet("Asteroids and the moons of other planets (each of those planets stands for its whole system).");
         bullet("Spin: frame dragging by the Sun's.");

@@ -167,9 +167,19 @@ TEST_CASE("shaders left to the GPU's own arithmetic draw the same simple scene",
         auto renderer = stf::gfx::create_renderer(STF_TEST_RENDERER, nullptr, {.shader_math = math});
         INFO((renderer ? std::string() : renderer.error()));
         REQUIRE(renderer.has_value());
-        // What it does is what was asked for, or less exact, never more.
-        const auto rank = [](stf::gfx::ShaderMath of) { return std::ranges::find(stf::gfx::all_shader_math(), of); };
-        CHECK(rank((*renderer)->shader_math()) >= rank(math));
+        // What it does is what was asked for where the GPU API lets it be chosen (Metal); bgfx's
+        // shaders for Direct3D are exact whatever is asked, and Vulkan and OpenGL leave it to
+        // the driver.
+        const stf::gfx::GpuApi api = (*renderer)->adapter().api;
+        const std::string_view library = STF_TEST_RENDERER;
+        if (api == stf::gfx::GpuApi::metal) {
+            CHECK((*renderer)->shader_math() == math);
+        } else if (library == "bgfx" && (api == stf::gfx::GpuApi::d3d11 || api == stf::gfx::GpuApi::d3d12)) {
+            CHECK((*renderer)->shader_math() == stf::gfx::ShaderMath::exact);
+        } else if (api == stf::gfx::GpuApi::vulkan || api == stf::gfx::GpuApi::opengl ||
+                   api == stf::gfx::GpuApi::opengles) {
+            CHECK((*renderer)->shader_math() == stf::gfx::ShaderMath::fast);
+        }
         pictures.push_back(draw(**renderer, frame));
         CHECK((*renderer)->error_count() == 0);
     } // one renderer at a time: bgfx has no more

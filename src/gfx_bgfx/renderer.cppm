@@ -187,10 +187,11 @@ std::vector<AdapterInfo> matching_adapters(const RendererOptions& options);
 // the tests of the sheet). The source of a shader can ask for arithmetic as written, in a
 // line of its own; Metal's middle setting, "relaxed", does not help here.
 //
-// Nothing of the kind is done for the other APIs, none of which has been run yet. Direct3D's
-// shaders are compiled when the program is built, by bgfx's shaderc, which has no switch for
-// IEEE strictness. SPIR-V and GLSL let a multiplication and an addition be fused unless an
-// operation is marked otherwise, which shaderc does not do.
+// Nothing of the kind is done for the other APIs. Direct3D's shaders are compiled when the
+// program is built, by bgfx's shaderc, which has no switch for IEEE strictness: they are exact
+// by what they say themselves (STF_EXACT in frame.sh, HLSL's precise), whatever is asked.
+// SPIR-V and GLSL let a multiplication and an addition be fused unless an operation is marked
+// otherwise, which shaderc does not do: there the driver decides.
 inline constexpr std::string_view metal_source_start = "#include <metal_stdlib>";
 
 inline constexpr std::string_view metal_exact_arithmetic = "#pragma METAL fp math_mode(safe)\n";
@@ -360,6 +361,9 @@ private:
     bgfx::TextureHandle copy_ = BGFX_INVALID_HANDLE;
     std::uint16_t copy_width_ = 0;
     std::uint16_t copy_height_ = 0;
+    // Where reads that did not arrive in time may still be written by bgfx: kept, and never
+    // used again, until bgfx is shut down.
+    std::vector<std::unique_ptr<std::uint8_t[]>> abandoned_reads_;
 
     // The window and the user interface.
     bool ui_ = false;

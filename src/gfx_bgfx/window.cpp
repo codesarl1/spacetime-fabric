@@ -265,17 +265,20 @@ std::expected<Image, std::string> BgfxRenderer::read_back(bgfx::TextureHandle te
     bgfx::setViewName(copy_view, "read back");
     bgfx::blit(copy_view, to, from);
 
-    Image image{.width = width, .height = height, .rgba = std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
-    // bgfx says in which frame the bytes will have arrived.
-    const std::uint32_t ready = bgfx::read(to, image.rgba.data());
+    // bgfx says in which frame the bytes will have arrived; until then it may write them.
+    const std::size_t bytes = std::size_t{width} * height * 4;
+    auto read = std::make_unique_for_overwrite<std::uint8_t[]>(bytes);
+    const std::uint32_t ready = bgfx::read(to, read.get());
     constexpr int patience = 64; // frames; three are usual
     bool arrived = false;
     for (int i = 0; i < patience && !arrived; ++i) {
         arrived = bgfx::frame(BGFX_FRAME_FLUSH) >= ready;
     }
     if (!arrived) {
+        abandoned_reads_.push_back(std::move(read));
         return std::unexpected("could not read the picture back from the GPU");
     }
+    Image image{.width = width, .height = height, .rgba = std::vector<std::uint8_t>(read.get(), read.get() + bytes)};
 
     const std::size_t row_bytes = std::size_t{width} * 4;
     if (bottom_up_) { // OpenGL keeps pictures with the bottom row first

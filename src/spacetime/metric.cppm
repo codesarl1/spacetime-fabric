@@ -51,8 +51,10 @@ struct MetricPerturbation {
 ///
 ///   K = 4 (1 + gamma^2) E_ij E_ij / c^4
 ///
-/// For general relativity and a single mass this is 48 (GM)^2 / (c^4 r^6), the exact value
-/// for a Schwarzschild black hole.
+/// For general relativity and a single mass this is 48 (GM)^2 / (c^4 r^6): the exact value
+/// for a Schwarzschild black hole when r is its areal radius (the circumference of a circle
+/// around it over 2 pi). Here r is the harmonic distance, which differs from that by GM/c^2,
+/// so the two agree to leading order in GM/(rc^2), as everything here does.
 [[nodiscard]] double kretschmann_scalar(const Mat3& tidal, PpnParameters ppn = {},
                                         double inverse_c2 = 1.0 / constants::c2);
 

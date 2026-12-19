@@ -232,8 +232,10 @@ changes the result at second post-Newtonian order.
 - **In the code:** `src/kernels/` (`scalar.cpp` is the reference; `eigen.cpp` the same with
   array expressions; `simd_kernels.inc` the same again for the Highway and xsimd libraries,
   where the build includes them), used through `stf.dynamics` (`PostNewtonianGravity`). The relativistic
-  correction is computed and kept separate from the Newtonian term, which is 10⁸ times larger,
-  so that it is not lost in the rounding of their sum.
+  correction is computed on its own, from its small terms, and only then added to the
+  Newtonian term, which is 10⁸ times larger. Computed as the equation is written, inside one
+  bracket with the 1 that stands for the Newtonian term, eight of its sixteen digits would be
+  lost in the rounding of that bracket; added at the end, it keeps them.
 - **Newton's law** alone is available as a second force model, for comparison (the "GR on/off"
   choice in the Simulation panel).
 - **A body with GM = 0** is a test particle: it follows a geodesic of the others' metric.
@@ -310,9 +312,9 @@ momentum is kept (eq. 29): a_A = −(GM_B/GM_A) a_B. A body without mass is pull
 nothing back.
 
 **Which shapes.** The Earth with J₂ to J₅ and the Sun with J₂, the values of DE440 (section 2).
-DE440 has the same Earth harmonics acting on the Moon, the Sun and the planets, and the Sun's
-J₂ on every body: so here. Every pair is included, also where the effect is far below what
-anything measures.
+DE440 has the Earth's harmonics act on the Moon, the Sun and planets, and the Sun's J₂ on the
+bodies around it. Here every pair is included, the Earth's shape acting on every body and the
+Sun's likewise, also where the effect is far below what anything measures.
 
 **Which way the Earth's axis points.** The Earth's axis turns: precession, a circle every
 26 000 years, and nutation, a nod of 9″ with the 18.6-year period of the Moon's orbit. As in
@@ -690,7 +692,7 @@ where it is.
   any order: the first-order law `div u = −k·3γw/c²` for the whole field.
 - Where they are exaggerated until they can be seen, it is still a lattice: each pull keeps
   nodes in their order, so cells are squeezed but never folded over. (Adding strong pulls
-  would fold them; an earlier version did, and a test now forbids it.)
+  would fold them; a test makes sure they are not.)
 - **Caveat:** for several bodies the equal-volume law holds exactly around a body on its own
   and to first order for the whole; two bodies of equal mass are treated alike only to second
   order in their pulls.

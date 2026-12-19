@@ -559,7 +559,7 @@ void Workspace::draw_view_panel(view::Session& session) {
     const double no_marker = view::limits::min_body_pixels.least;
     const double largest_marker = view::limits::min_body_pixels.most;
     ImGui::SliderScalar("Marker", ImGuiDataType_Double, &settings.min_body_pixels, &no_marker, &largest_marker,
-                        "%.1f px");
+                        "%.1f px", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Bodies too small to see are drawn as dots of this radius.");
 
     ImGui::SeparatorText("Trails");
@@ -591,9 +591,9 @@ void Workspace::draw_view_panel(view::Session& session) {
                               "The other trails keep their bodies' colours.");
     }
     ImGui::SliderFloat("Fade", &settings.trail_fade, static_cast<float>(view::limits::trail_fade.least),
-                       static_cast<float>(view::limits::trail_fade.most), "%.2f");
+                       static_cast<float>(view::limits::trail_fade.most), "%.2f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SliderFloat("Width", &settings.line_width, static_cast<float>(view::limits::line_width.least),
-                       static_cast<float>(view::limits::line_width.most), "%.1f px");
+                       static_cast<float>(view::limits::line_width.most), "%.1f px", ImGuiSliderFlags_AlwaysClamp);
     ImGui::End();
 }
 

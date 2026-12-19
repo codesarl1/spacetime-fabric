@@ -38,7 +38,8 @@ six steps.
   tables (see [Validation](#validation)).
 - **Draws the fabric** in three ways: as the familiar sheet, as shells in space on which
   clocks run equally slowly, and as a grid drawn in towards the masses. The effects are far
-  too small to see, so they are exaggerated, and by how much is always on the screen.
+  too small to see, so the sheet and the grid are exaggerated, and by how much is always on
+  the screen; the shells are drawn as they are.
 - **Comes with real systems:** the Earth and Moon, the solar system, the nearest stars,
   pulsars, and black holes, each from published measurements, and missions that flew:
   Voyager 1 and 2, Pioneer 10, New Horizons, Cassini, Juno, Parker Solar Probe, Mangalyaan,
@@ -131,7 +132,8 @@ build/release/src/app/spacetime_fabric --guide 1           # the guide to the sh
 On Windows, with the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/)
 (the workload "Desktop development with C++", for Microsoft's C++ library and the Windows
 SDK), LLVM 23 from [its releases](https://github.com/llvm/llvm-project/releases) or the LLVM
-installer, Ninja, CMake and Python 3, in Git Bash or PowerShell:
+installer, Ninja, CMake and Python 3, in Git Bash or PowerShell 7 (Windows PowerShell 5.1
+has no `&&`: there, run the commands one after the other):
 
 ```sh
 cmake --preset release && cmake --build --preset release   # the first build takes a while
@@ -259,8 +261,9 @@ Presets: `headless`, `headless-release`, `dev`, `release`, `minimal` (no rendere
 SIMD library, no automation and no effects beyond point masses: the leanest configuration,
 kept building and tested), and
 `lean`: the whole application with one of each alternative (bgfx, the smaller renderer,
-through the system's own GPU API; one typeface; no SIMD library), so that it offers no
-choices among them:
+through the system's own GPU API; one typeface; no SIMD library). What it still offers is
+what every build has: the inner loops as plain loops or with Eigen, its typeface or Dear
+ImGui's own, and the settings of the shaders' arithmetic:
 
 ```sh
 cmake --preset lean && cmake --build --preset lean
@@ -352,6 +355,9 @@ compiles nothing it does not use.
 | `STF_CXX_STANDARD` | `23` (default), `26` | Language standard for the project's own code. |
 | `STF_SANITIZE` | `OFF`, `ON` | AddressSanitizer and UBSan on the project's own code (Linux and macOS; on Windows LLVM's sanitizers need the release C runtime, so they are left out). |
 | `STF_OPTIMIZE_DEBUG` | `OFF` (default), `ON` | Compile the project's own code with `-O1` in Debug builds: the tests run several times faster, a debugger shows a little less. The `dev` and `headless` presets turn it on. |
+| `STF_STATIC_RUNTIME` | `OFF` (default), `ON` | Link the C++ library into the programs (Linux: LLVM's libc++; Windows: Microsoft's), so that they run where it is not installed. The packages are built with it. On macOS the programs use the system's own libc++, which every Mac has. |
+| `STF_WARNINGS_AS_ERRORS` | `ON` (default), `OFF` | Stop the build at a warning in the project's own code. |
+| `STF_DEPS_CACHE` | a folder; default `.deps` in the source folder | Where the libraries the build fetches are downloaded, once for every build folder. |
 
 Not every value is implemented yet (`STF_BUNDLE_SOFTWARE_RENDERER=ON` is not); an
 unimplemented choice fails at configure time with a message saying so.

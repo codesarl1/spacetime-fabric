@@ -297,17 +297,28 @@ if("dawn" IN_LIST STF_RENDERER_LIST)
             stf_fetch_file(_dxc_archive dxc_2026_11_26.zip
                 URL "${_dxc_releases}/download/v1.10.2611/dxc_2026_11_26.zip"
                 SHA256 c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113)
-            # Taken out of the archive once: the library for this machine's kind and its licence.
+            # The library for this machine's kind and its licence, taken out of the archive (whose
+            # hash stf_fetch_file has just checked) at every configure, which takes a second, and
+            # put in place when what is there differs: the copy in the cache is always the one the
+            # hash vouches for, however it was changed since.
             set(_dxc_directory "${STF_DEPS_CACHE}/dxc-1.10.2611/${_dxc_arch}")
-            if(NOT EXISTS "${_dxc_directory}/dxcompiler.dll" OR NOT EXISTS "${_dxc_directory}/LICENSE-LLVM.txt")
-                set(_dxc_unpacked "${STF_DEPS_CACHE}/dxc-1.10.2611/unpacked")
-                file(REMOVE_RECURSE "${_dxc_unpacked}")
-                file(ARCHIVE_EXTRACT INPUT "${_dxc_archive}" DESTINATION "${_dxc_unpacked}"
-                    PATTERNS "bin/${_dxc_arch}/dxcompiler.dll" "LICENSE-LLVM.txt")
-                file(COPY "${_dxc_unpacked}/bin/${_dxc_arch}/dxcompiler.dll" "${_dxc_unpacked}/LICENSE-LLVM.txt"
-                    DESTINATION "${_dxc_directory}")
-                file(REMOVE_RECURSE "${_dxc_unpacked}")
-            endif()
+            set(_dxc_unpacked "${STF_DEPS_CACHE}/dxc-1.10.2611/unpacked")
+            file(REMOVE_RECURSE "${_dxc_unpacked}")
+            file(ARCHIVE_EXTRACT INPUT "${_dxc_archive}" DESTINATION "${_dxc_unpacked}"
+                PATTERNS "bin/${_dxc_arch}/dxcompiler.dll" "LICENSE-LLVM.txt")
+            file(MAKE_DIRECTORY "${_dxc_directory}")
+            foreach(_dxc_file IN ITEMS "bin/${_dxc_arch}/dxcompiler.dll" "LICENSE-LLVM.txt")
+                get_filename_component(_dxc_name "${_dxc_file}" NAME)
+                file(SHA256 "${_dxc_unpacked}/${_dxc_file}" _dxc_wanted)
+                set(_dxc_have "")
+                if(EXISTS "${_dxc_directory}/${_dxc_name}")
+                    file(SHA256 "${_dxc_directory}/${_dxc_name}" _dxc_have)
+                endif()
+                if(NOT _dxc_have STREQUAL _dxc_wanted)
+                    file(COPY_FILE "${_dxc_unpacked}/${_dxc_file}" "${_dxc_directory}/${_dxc_name}")
+                endif()
+            endforeach()
+            file(REMOVE_RECURSE "${_dxc_unpacked}")
             set(STF_DXC_LICENSE "${_dxc_directory}/LICENSE-LLVM.txt")
         endif()
         set(STF_DXC_VERSION "")

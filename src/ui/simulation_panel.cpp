@@ -91,7 +91,9 @@ void Workspace::draw_simulation_panel(view::Session& session) {
     ImGui::SeparatorText("Time");
     text("{} TDB", format_date(session.display_julian_date()));
     ImGui::SetItemTooltip("TDB, Barycentric Dynamical Time: the time astronomers use for the motion of the\n"
-                          "solar system. It keeps within 2 milliseconds of the clocks on Earth.");
+                          "solar system. It keeps within 2 milliseconds of Terrestrial Time, the time of an ideal\n"
+                          "clock on the Earth's surface; civil time (UTC) is about 69 seconds behind both.\n"
+                          "Outside the solar system, the date is that of a clock at rest far from the system.");
     text("Elapsed {}   ({} steps)", format_duration(session.display_time()), simulation.steps_taken());
 
     if (ImGui::Button(pacer.paused() ? "Run" : "Pause")) {
@@ -162,13 +164,15 @@ void Workspace::draw_simulation_panel(view::Session& session) {
                                                ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("How much gravity is a source of gravity. 1 in general relativity;\n"
                               "measured to be 1 to within about 1e-4 (planetary ephemerides, lunar laser ranging).\n"
-                              "Ctrl-click to type a value.");
+                              "%s to type a value.",
+                              click_to_type);
         ppn_changed = ImGui::SliderScalar("gamma", ImGuiDataType_Double, &ppn.gamma, &least, &most, "%.4f",
                                           ImGuiSliderFlags_AlwaysClamp) ||
                       ppn_changed;
         ImGui::SetItemTooltip("How much a mass curves space. 1 in general relativity;\n"
                               "measured to be 1 to within 2.3e-5 (radio signals of the Cassini spacecraft, 2003).\n"
-                              "Ctrl-click to type a value.");
+                              "%s to type a value.",
+                              click_to_type);
         if (ppn_changed) {
             simulation.set_ppn(ppn);
         }

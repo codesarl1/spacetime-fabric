@@ -78,13 +78,16 @@ std::expected<void, std::string> DawnRenderer::initialise(GLFWwindow* window, co
     adapter_info_ = describe(adapter_);
 
     wgpu::DeviceDescriptor device_descriptor;
-    // Shaders are to compute what they say (RendererOptions::exact_shader_math). Left to
+    // Shaders are to compute what they say (RendererOptions::shader_math). Left to
     // itself, Dawn has Metal and Direct3D rearrange and round arithmetic more freely than
     // IEEE 754 does; the sheet's and the lattice's is arranged for single precision as
     // that defines it (see compile).
     static constexpr wgpu::FeatureName exact_arithmetic[] = {wgpu::FeatureName::ShaderModuleCompilationOptions};
-    // Without the means to ask, nothing is asked: the GPU then computes as it likes.
-    shader_math_ = adapter_.HasFeature(exact_arithmetic[0]) ? options.shader_math : ShaderMath::fast;
+    // Without the means to ask, nothing is asked: the GPU then computes as it likes. Vulkan
+    // and OpenGL leave it to the driver whatever is asked.
+    const bool can_choose =
+        adapter_info_.api == GpuApi::metal || adapter_info_.api == GpuApi::d3d12 || adapter_info_.api == GpuApi::d3d11;
+    shader_math_ = can_choose && adapter_.HasFeature(exact_arithmetic[0]) ? options.shader_math : ShaderMath::fast;
     if (shader_math_ != ShaderMath::fast) {
         device_descriptor.requiredFeatureCount = std::size(exact_arithmetic);
         device_descriptor.requiredFeatures = exact_arithmetic;

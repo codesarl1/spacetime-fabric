@@ -41,7 +41,7 @@ constexpr ImVec4 warning_colour = {1.0F, 0.75F, 0.31F, 1.0F};
 // A multiple to drag, shown as "x 1.250".
 bool factor_slider(const char* label, double& value, double least, double most, bool logarithmic) {
     return ImGui::SliderScalar(label, ImGuiDataType_Double, &value, &least, &most, "x %.3f",
-                               // A number typed in (Ctrl+click) is held to the range too.
+                               // A number typed in (Ctrl- or Cmd-click) is held to the range too.
                                ImGuiSliderFlags_AlwaysClamp |
                                    (logarithmic ? ImGuiSliderFlags_Logarithmic : ImGuiSliderFlags_None));
 }
@@ -132,8 +132,9 @@ void Workspace::draw_what_if_panel(view::Session& session) {
         body.distance = std::clamp(body.distance, least, most);
         ImGui::SliderScalar("How far", ImGuiDataType_Double, &body.distance, &least, &most, "%.4g m",
                             ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Its distance from the centre of that body. Ctrl-click to type a value, in metres.");
-        ImGui::SliderAngle("Direction", &new_body_bearing_, 0.0F, 360.0F);
+        ImGui::SetItemTooltip("Its distance from the centre of that body. %s to type a value, in metres.",
+                              click_to_type);
+        ImGui::SliderAngle("Direction", &new_body_bearing_, 0.0F, 360.0F, "%.0f deg", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("Where it starts: the direction from that body, counted from the x axis towards y\n"
                               "in the plane z = 0. It goes round in that plane, anticlockwise seen from +z.");
         body.bearing = static_cast<double>(new_body_bearing_);
@@ -283,7 +284,8 @@ bool Workspace::draw_body_change(view::Session& session, const Scenario& now) {
     ImGui::SeparatorText("Change");
     factor_slider("Speed", change.speed, 0.0, 3.0, false);
     ImGui::SetItemTooltip("Its speed relative to the other, as a multiple of what it is now. The direction stays.\n"
-                          "Ctrl-click to type a value.");
+                          "%s to type a value.",
+                          click_to_type);
     if (ImGui::Button("Stop")) {
         change.speed = 0.0;
     }
@@ -308,13 +310,15 @@ bool Workspace::draw_body_change(view::Session& session, const Scenario& now) {
 
     factor_slider("Distance", change.distance, 0.02, 50.0, true);
     ImGui::SetItemTooltip("Its distance from the other, as a multiple of what it is now, in the same direction.\n"
-                          "Ctrl-click to type a value.");
+                          "%s to type a value.",
+                          click_to_type);
     text("{}   (now {})", view::describe_length(change.distance * as_it_is.distance),
          view::describe_length(as_it_is.distance));
 
     factor_slider("Mass", change.mass, 0.001, 1000.0, true);
     ImGui::SetItemTooltip("Its mass, as a multiple of what it is now. Its size stays, unless it is a black hole.\n"
-                          "Ctrl-click to type a value.");
+                          "%s to type a value.",
+                          click_to_type);
     text("{}", view::describe_mass(change.mass * now.gm[changed_body]));
 
     // --- What it leads to ---------------------------------------------------------------------

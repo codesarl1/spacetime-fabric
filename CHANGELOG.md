@@ -9,10 +9,17 @@ change the C interface, the commands and the CMake package.
 
 ### Changed
 
-- The `GPU:` line, the Performance panel and the Preferences panel say what arithmetic the
-  shaders use when it is less exact than was asked for (a GPU that cannot be asked).
+- The `GPU:` line, the Performance panel and the Preferences panel say which shader arithmetic
+  is in effect where the GPU API does not let it be chosen: Vulkan and OpenGL leave it to the
+  driver, and bgfx's shaders for Direct3D are always exact.
 - The Preferences panel calls keeping step with the display **VSync**, and gives frame rate
   limits as plain numbers.
+- `picture_save` and `picture_describe` take pictures up to 8192 pixels a side, the largest
+  every GPU draws (16384 was offered, and a picture that wide came out squeezed).
+- `picture_describe` gives the sheet's exaggeration at its level and in its deepest well, as
+  its legend does.
+- The automation no longer offers the MCP revision 2025-03-26, which has servers take lists of
+  messages.
 
 ### Fixed
 
@@ -22,6 +29,28 @@ change the C interface, the commands and the CMake package.
   Windows ends only at the next tick of its 15.6 ms clock. It is now waited out with the
   precise timer the frame rate limit uses, and only if it took less than half the time
   between two pictures on the fastest display connected: 165 a second on a 165 Hz display.
+- The engine stops a step that would give positions or speeds that are not numbers (two
+  bodies at one place, or numbers too large) instead of going on with them, and says why;
+  `stf run` says when steps were shortened. A step of zero or less is refused.
+- Scenario files: two bodies at one place, and the keys `barycentre`, `barycenter` and
+  `every`, are refused with the line they are on; a leading byte-order mark is skipped; only
+  ordinary files of at most 16 MB are read (a pipe made `stf serve` wait for ever).
+- Automation: a file name with a NUL or another control character in it is refused (the name
+  was cut at the NUL, so `scenario_save` could write a file of another kind).
+- The C interface reads and writes file names as UTF-8 on every system, keeps the clocks
+  through changes to the system, and refuses colours outside 0 to 1.
+- The Cross-section went on below a black hole's horizon; it ends there.
+- Numbers on screen: the colours of the trails and the Graph panel's readings ran out of units
+  ("0.00 mm/s²"), and the guide's clock slowings stopped at milliseconds; one of a unit is
+  singular ("1 hour").
+- The Physics panel described the spacecraft scenarios as systems of stars.
+- Two bodies of one name could not be told apart in the lists of bodies; numbers typed into a
+  slider are held to its range; the slider hints say Cmd-click on macOS.
+- Dawn: a pipeline the GPU cannot make is left out instead of crashing the program. Both
+  renderers: a picture read back too late no longer writes to freed memory.
+- The licence notices list SPIR-V Tools, the Vulkan Headers and the Vulkan Utility Libraries
+  where Dawn builds them in. On Windows, the DXC library in the download cache is checked
+  against its archive at every configure.
 
 ## [0.1.0] - 2026-12-19
 

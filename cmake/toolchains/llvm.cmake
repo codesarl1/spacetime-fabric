@@ -8,8 +8,7 @@
 # Toolchain entry point used by every preset: upstream LLVM on whichever OS is hosting the build.
 #
 # One compiler family everywhere keeps the supported C++ feature set identical across
-# platforms. Only the macOS branch has been exercised so far; Linux and Windows are covered by
-# CI once the repository is pushed.
+# platforms. CI builds and tests with each of the three.
 
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
     include("${CMAKE_CURRENT_LIST_DIR}/llvm-homebrew.cmake")

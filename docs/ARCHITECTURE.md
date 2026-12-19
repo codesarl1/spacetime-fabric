@@ -195,7 +195,7 @@ to anything on a GPU. `SceneBuilder` fills it from positions in world coordinate
   perspective, minus the depth of one camera's distance otherwise. `gfx::sight_line` is the
   inverse of `project_to_screen` for both.
 - **Immediate mode.** Nothing of the scene is retained between frames. That is what makes
-  replacing the renderer in the middle of a run (another GPU API, chosen in the Performance
+  replacing the renderer in the middle of a run (another GPU API, chosen in the Preferences
   panel) a matter of creating a new one.
 
 ### The sheet and the lattice
@@ -313,8 +313,9 @@ drawn by it. [RENDERERS.md](RENDERERS.md) compares the two in build time, size, 
 
 ## 6. Interface
 
-`ui::Workspace` draws a dock space with the Viewport and eleven panels (Simulation, Physics,
-View, Fabric, Diagnostics, Bodies, Performance, Cross-section, Guide, What if, Preferences).
+`ui::Workspace` draws a dock space with the Viewport and twelve panels (Simulation, Physics,
+View, Fabric, Diagnostics, Bodies, Performance, Cross-section, Guide, What if, Preferences,
+Graph).
 Panels hold no state of the simulation: each frame they read `view::Session` and write
 changes to it. The layout is Dear ImGui's and is kept in the per-user settings directory;
 automated runs neither read nor write it.
@@ -396,7 +397,7 @@ camera; it saves the user's view at the start and restores it at the end.
   | Dear ImGui (docking), ImPlot | 1.93.1, 1.1 | interface, plots | a renderer |
   | Dawn | v20261211.183201 | WebGPU on Metal/D3D/Vulkan/GL | `dawn` in `STF_RENDERERS` |
   | bgfx, with bx, bimg and bgfx.cmake | v1.175.9682-625 | rendering on Metal/D3D/Vulkan/GL, and its shader compiler | `bgfx` in `STF_RENDERERS` |
-  | stb_image_write | vendored | PNG screenshots | a renderer |
+  | stb_image_write | a pinned commit (stb has no releases) | PNG screenshots | a renderer |
   | IBM Plex Sans; B612 | 2.0.0; 1.008 | typefaces of the interface (two files each, by SHA-256) | `plex`, `b612` in `STF_FONTS` |
 
 - **Switches** (`cmake/Options.cmake`; the README lists them): which renderers, which GPU

@@ -112,8 +112,14 @@ std::expected<void, std::string> BgfxRenderer::initialise(GLFWwindow* window, co
     }
     started_ = true;
     context_alive = true;
-    shader_math_ = options.shader_math;
     adapter_info_ = describe(*bgfx::getCaps());
+    // Only Metal's shaders are told how to compute here (see shader()). The others are as
+    // compiled when the program was built: Direct3D's exact (HLSL's precise, STF_EXACT in
+    // frame.sh), and Vulkan's and OpenGL's as the driver likes.
+    const GpuApi api = adapter_info_.api;
+    shader_math_ = api == GpuApi::metal                           ? options.shader_math
+                   : api == GpuApi::d3d11 || api == GpuApi::d3d12 ? ShaderMath::exact
+                                                                  : ShaderMath::fast;
     bottom_up_ = bgfx::getCaps()->originBottomLeft;
 
     create_scene_resources();

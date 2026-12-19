@@ -74,7 +74,10 @@ jobs:
 
       - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
-        run: brew install llvm ninja
+        # LLVM 23, as on Linux and Windows: Homebrew's plain llvm moves to each new release.
+        run: |
+          brew install "llvm@$LLVM_VERSION" ninja
+          echo "STF_LLVM_ROOT=$(brew --prefix "llvm@$LLVM_VERSION")" >> "$GITHUB_ENV"
 
       - name: Install toolchain (Linux)
         if: runner.os == 'Linux'
@@ -144,7 +147,10 @@ jobs:
 
       - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
-        run: brew install llvm ninja
+        # LLVM 23, as on Linux and Windows: Homebrew's plain llvm moves to each new release.
+        run: |
+          brew install "llvm@$LLVM_VERSION" ninja
+          echo "STF_LLVM_ROOT=$(brew --prefix "llvm@$LLVM_VERSION")" >> "$GITHUB_ENV"
 
       - name: Install toolchain and window-system headers (Linux)
         if: runner.os == 'Linux'

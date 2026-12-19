@@ -44,6 +44,14 @@ constexpr const char* preferences_title = "Preferences";
 constexpr const char* graph_title = "Graph";
 constexpr const char* about_title = "About Spacetime Fabric"; // a window of its own, not docked
 
+// How a number is typed into a slider: Dear ImGui follows the Mac's habit there, where the
+// Command key does what the Control key does elsewhere.
+#if defined(__APPLE__)
+constexpr const char* click_to_type = "Cmd-click";
+#else
+constexpr const char* click_to_type = "Ctrl-click";
+#endif
+
 // Defined in fonts.cpp. The heavier cut of the typeface in use, for headings (the typeface
 // itself if it has none), and the loading of every typeface into the current context.
 ImFont* heading_font();
@@ -193,12 +201,24 @@ bool body_combo(const char* label, std::span<const BodyInfo> bodies, int& select
     if (ImGui::BeginCombo(label, name_of(selected).c_str())) {
         for (int index = none != nullptr ? view::barycenter : 0; index < static_cast<int>(bodies.size()); ++index) {
             const bool is_selected = index == selected;
-            if (ImGui::Selectable(name_of(index).c_str(), is_selected) && !is_selected) {
+            // Two bodies may have one name (their keys differ): each is then an item of its own.
+            // (A name of one body alone stays the item's name, which is how it is found.)
+            const std::string name = name_of(index);
+            const bool repeated = std::ranges::count_if(bodies, [&](const BodyInfo& body) {
+                                      return body.name == name;
+                                  }) > 1;
+            if (repeated) {
+                ImGui::PushID(index);
+            }
+            if (ImGui::Selectable(name.c_str(), is_selected) && !is_selected) {
                 selected = index;
                 changed = true;
             }
             if (is_selected) {
                 ImGui::SetItemDefaultFocus();
+            }
+            if (repeated) {
+                ImGui::PopID();
             }
         }
         ImGui::EndCombo();

@@ -79,7 +79,7 @@ void draw_shell_controls(view::Session& session) {
     // --- How it is drawn ------------------------------------------------------------------------
     ImGui::SeparatorText("Drawing");
     ImGui::SliderInt("Number of shells", &fabric.shell_count, static_cast<int>(view::limits::shell_count.least),
-                     static_cast<int>(view::limits::shell_count.most), "at most %d");
+                     static_cast<int>(view::limits::shell_count.most), "at most %d", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Shells are drawn where clocks run slow by round amounts: as many as fit between\n"
                           "what is found at the edge of the ball and what is found just outside the bodies,\n"
                           "closer together if this allows more of them.");
@@ -105,11 +105,12 @@ void draw_shell_controls(view::Session& session) {
     const double small = view::limits::shell_extent.least;
     const double large = view::limits::shell_extent.most;
     ImGui::SliderScalar("Size", ImGuiDataType_Double, &fabric.shell_extent, &small, &large,
-                        "%.2f of the viewing distance");
+                        "%.2f of the viewing distance", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("The radius of the ball the shells are drawn in. They fade out towards its edge.");
     const double clear = view::limits::opacity.least;
     const double solid = view::limits::opacity.most;
-    ImGui::SliderScalar("Brightness", ImGuiDataType_Double, &fabric.shell_opacity, &clear, &solid, "%.2f");
+    ImGui::SliderScalar("Brightness", ImGuiDataType_Double, &fabric.shell_opacity, &clear, &solid, "%.2f",
+                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Shells are see-through and add their light to the picture. Each is brightest\n"
                           "where the line of sight grazes it, which draws its outline.");
 
@@ -195,7 +196,8 @@ void draw_lattice_controls(view::Session& session) {
     }
     const double none = view::limits::lattice_strength.least;
     const double most = view::limits::lattice_strength.most;
-    ImGui::SliderScalar("Pull", ImGuiDataType_Double, &fabric.lattice_strength, &none, &most, "%.2f of the fitted");
+    ImGui::SliderScalar("Pull", ImGuiDataType_Double, &fabric.lattice_strength, &none, &most, "%.2f of the fitted",
+                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
         "Without exaggeration, and measured in the coordinates used here, the Earth draws space\n"
         "in by 7 mm and the Sun by 2 km. The pull is drawn\n"
@@ -222,11 +224,12 @@ void draw_lattice_controls(view::Session& session) {
     const double small = view::limits::lattice_extent.least;
     const double large = view::limits::lattice_extent.most;
     ImGui::SliderScalar("Size", ImGuiDataType_Double, &fabric.lattice_extent, &small, &large,
-                        "%.2f of the viewing distance");
+                        "%.2f of the viewing distance", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("The radius of the lattice. Its lines fade out towards its edge.");
     const double clear = view::limits::opacity.least;
     const double solid = view::limits::opacity.most;
-    ImGui::SliderScalar("Opacity", ImGuiDataType_Double, &fabric.lattice_opacity, &clear, &solid, "%.2f");
+    ImGui::SliderScalar("Opacity", ImGuiDataType_Double, &fabric.lattice_opacity, &clear, &solid, "%.2f",
+                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Lines are also drawn fainter towards the edge of the lattice and on its far side,\n"
                           "to keep the picture readable.");
 
@@ -418,7 +421,8 @@ void Workspace::draw_fabric_panel(view::Session& session) {
     }
     const double flat = view::limits::depth.least;
     const double deep = view::limits::depth.most;
-    ImGui::SliderScalar("Depth", ImGuiDataType_Double, &fabric.depth, &flat, &deep, "%.2f of the viewing distance");
+    ImGui::SliderScalar("Depth", ImGuiDataType_Double, &fabric.depth, &flat, &deep, "%.2f of the viewing distance",
+                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::Checkbox("Fit the scale to the view", &fabric.auto_range);
     ImGui::SetItemTooltip("On: the scale always runs from the shallowest to the deepest place on the sheet.\n"
                           "Off: the scale stays as it is, so that changes in the field show as changes in depth.");
@@ -436,7 +440,8 @@ void Workspace::draw_fabric_panel(view::Session& session) {
                           "It is left out where the sheet is within a few pixels of it.");
     const double clear = view::limits::opacity.least;
     const double solid = view::limits::opacity.most;
-    ImGui::SliderScalar("Opacity", ImGuiDataType_Double, &fabric.opacity, &clear, &solid, "%.2f");
+    ImGui::SliderScalar("Opacity", ImGuiDataType_Double, &fabric.opacity, &clear, &solid, "%.2f",
+                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Below 1, bodies at the bottom of their wells show through the sheet in front of them.");
 
     // --- What the picture means, in numbers -------------------------------------------------------
