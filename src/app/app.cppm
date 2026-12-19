@@ -22,6 +22,8 @@ module;
 #include <string_view>
 #include <vector>
 
+struct GLFWwindow; // a window of GLFW's (<GLFW/glfw3.h>)
+
 export module stf.app;
 
 import stf.gfx;
@@ -148,5 +150,14 @@ void wait_until(std::chrono::steady_clock::time_point deadline);
 
 // Writes a picture to a PNG file.
 [[nodiscard]] std::expected<void, std::string> write_png(const stf::gfx::Image& image, const std::string& path);
+
+// Names the windows to come after the program, for the desktops of Linux: they find its
+// installed icon and its entry in their menus (spacetime-fabric.desktop) by that name.
+void name_windows_for_the_desktop();
+
+// Shows the program's icon where the system takes it from the running program: in the Dock
+// on macOS, and on the window on Linux with X11. On Windows the window has the icon built into
+// the program; on Linux with Wayland the desktop has the installed one.
+void show_icon(GLFWwindow* window);
 
 } // namespace stf::app

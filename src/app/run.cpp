@@ -71,12 +71,14 @@ int run(const Options& options, stf::view::Session& session, RunPreferences pref
     const std::string title = std::format("Spacetime Fabric {}", stf::version());
     // Until the first frame, what is being done: the window is there before it can be drawn in.
     std::string shown_title = std::format("{} \u2014 starting the GPU", title);
+    name_windows_for_the_desktop();
     GLFWwindow* window = glfwCreateWindow(1440, 900, shown_title.c_str(), nullptr, nullptr);
     if (window == nullptr) {
         std::println(stderr, "error: could not create a window");
         glfwTerminate();
         return 1;
     }
+    show_icon(window);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();

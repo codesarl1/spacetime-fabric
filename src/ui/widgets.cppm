@@ -204,9 +204,8 @@ bool body_combo(const char* label, std::span<const BodyInfo> bodies, int& select
             // Two bodies may have one name (their keys differ): each is then an item of its own.
             // (A name of one body alone stays the item's name, which is how it is found.)
             const std::string name = name_of(index);
-            const bool repeated = std::ranges::count_if(bodies, [&](const BodyInfo& body) {
-                                      return body.name == name;
-                                  }) > 1;
+            const bool repeated =
+                std::ranges::count_if(bodies, [&](const BodyInfo& body) { return body.name == name; }) > 1;
             if (repeated) {
                 ImGui::PushID(index);
             }

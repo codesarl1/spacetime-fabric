@@ -20,6 +20,8 @@
 #   lib/cmake/SpacetimeFabric/               the package: find_package(SpacetimeFabric)
 #   bin/stf                                  the engine from the command line
 #   bin/spacetime_fabric                     the application, in a build with a renderer
+#   share/applications/, share/icons/        on Linux, its entry for the desktop's menus and its
+#                                            icon
 #   share/doc/SpacetimeFabric/               the licence (MPL-2.0), the credits, the
 #                                            scientific references, the licences of the
 #                                            open-source code in this build
@@ -73,6 +75,19 @@ if(TARGET spacetime_fabric)
     # What Dawn loads beside it: DXC on Windows (cmake/RendererDependencies.cmake).
     if(STF_DXC_DLLS)
         install(FILES ${STF_DXC_DLLS} DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
+    # On Linux, where desktops look for programs and their icons (freedesktop.org): the
+    # program's entry for their menus, and its icon at each size (src/icon).
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        install(FILES "${PROJECT_SOURCE_DIR}/src/app/spacetime-fabric.desktop"
+            DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
+        foreach(_size IN LISTS STF_ICON_LINUX_SIZES)
+            install(FILES "${STF_ICON_FILES_DIR}/spacetime-fabric-${_size}.png"
+                DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${_size}x${_size}/apps"
+                RENAME spacetime-fabric.png)
+        endforeach()
+        install(FILES "${STF_ICON_FILES_DIR}/spacetime-fabric.svg"
+            DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps")
     endif()
 endif()
 

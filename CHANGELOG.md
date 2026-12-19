@@ -7,6 +7,13 @@ change the C interface, the commands and the CMake package.
 
 ## [Unreleased]
 
+### Added
+
+- The program has an icon: a square lattice drawn in toward a body at its centre. It is drawn
+  by the program itself at every size. Windows shows it on the program and its window; macOS
+  shows it in the Dock while the program runs; Linux shows it on the window with X11, and
+  the installation puts it, with an entry for the desktop's menus, where desktops look.
+
 ### Changed
 
 - The `GPU:` line, the Performance panel and the Preferences panel say which shader arithmetic

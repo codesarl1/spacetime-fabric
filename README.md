@@ -1,5 +1,7 @@
 # Spacetime Fabric
 
+<img src="docs/icon.svg" alt="" width="96" align="right">
+
 A program that moves planets, stars and black holes by Einstein's theory of gravity, and draws
 in 3D the "fabric of spacetime" around them, with the real numbers behind every picture.
 
@@ -481,8 +483,9 @@ tools/          scripts that generate or download data (not needed to build)
 | `stf.gfx_bgfx` | the same renderer on bgfx |
 | `stf.renderers` | the renderers of the build by name (`dawn`, `bgfx`): the one place that knows which exist |
 | `stf.ui` | the Dear ImGui panels around the viewport, with ImPlot for the plots |
+| `stf.icon` | the program's icon, drawn at every size it is wanted at (`docs/icon.svg` is its drawing) |
 
-`src/app` is the executable: the command line, the window and the frame loop. The last four
+`src/app` is the executable: the command line, the window and the frame loop. The last five
 modules and the application are built only in configurations with a renderer (and each
 renderer only if `STF_RENDERERS` names it); everything above them is built and tested headless
 as well. `src/capi` is the engine in C (`stf::c`, `libstf`) and `src/cli` the program `stf`,

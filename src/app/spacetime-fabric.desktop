@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Spacetime Fabric
+GenericName=Relativity Simulation
+Comment=Bodies moving under general relativity, and the fabric of spacetime around them
+Exec=spacetime_fabric
+Icon=spacetime-fabric
+Terminal=false
+Categories=Education;Science;Physics;Astronomy;
+StartupWMClass=spacetime-fabric

@@ -28,7 +28,7 @@ stf.core ──► stf.kernels ──► stf.dynamics ──► stf.scenario ─
               ▼                                  ▼                    stf.ui
         stf.gfx_dawn ──► stf.renderers ◄── stf.gfx_bgfx                  │
                                │                                         ▼
-                               └───────────────────────────────────────► app
+                               └───────────────────────────────────────► app ◄── stf.icon
 ```
 
 | Module | Responsibility | Depends on |
@@ -49,7 +49,8 @@ stf.core ──► stf.kernels ──► stf.dynamics ──► stf.scenario ─
 | `stf.gfx_bgfx` | The `Renderer` on bgfx: the same, with shaders compiled when the program is built | gfx; bgfx, GLFW, Dear ImGui |
 | `stf.renderers` | The renderers of the build by name: `renderer_names`, `list_adapters`, `create_renderer`. The only module that knows which rendering libraries exist | gfx, and the renderer modules that are built |
 | `stf.ui` | The workspace: viewport and panels | gfx, view (and the modules below them); Dear ImGui, ImPlot |
-| `src/app` | `spacetime_fabric`, with its own module `stf.app` (not installed): the command line (`options.cpp`), the scenario, preferences and session it starts with (`startup.cpp`), the window and frame loop (`run.cpp`), screenshots | all of the above |
+| `stf.icon` | The program's icon, drawn at any size (`draw`), as SVG (`svg`, which is `docs/icon.svg`), PNG and a Windows `.ico`. `stf_write_icons` writes its files when the program is built: Windows builds the `.ico` into the program, Linux installs the PNGs and the SVG | stb_image_write |
+| `src/app` | `spacetime_fabric`, with its own module `stf.app` (not installed): the command line (`options.cpp`), the scenario, preferences and session it starts with (`startup.cpp`), the window and frame loop (`run.cpp`), screenshots, the icon where the system takes it from the running program (`icon.cpp`: the Dock on macOS, the window on Linux with X11) | all of the above |
 
 **The engine and its display are apart.** `stf.engine` and what is below it compute; they
 know nothing of cameras, pictures or windows, are installed as a library with a CMake
@@ -70,9 +71,9 @@ through functions it hands over (`control::Host`): the application hands over it
 answers what another program asks between two frames, on the thread that draws
 (`control::Exchange`). [AUTOMATION.md](AUTOMATION.md) is about using it.
 
-The renderer modules, `stf.renderers`, `stf.ui` and the application exist only in builds with
-a renderer (`STF_RENDERERS` not `none`), and each renderer module only if that switch names
-it. No module above them in the table includes a graphics header, and nothing but
+The renderer modules, `stf.renderers`, `stf.ui`, `stf.icon` and the application exist only
+in builds with a renderer (`STF_RENDERERS` not `none`), and each renderer module only if that
+switch names it. No module above them in the table includes a graphics header, and nothing but
 `stf.renderers` imports a renderer module: the interface, the application and the tests ask
 for a renderer by name.
 
